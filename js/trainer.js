@@ -17,7 +17,7 @@ export function readSpot(key) {
   return { kind, n: +n, late: !!late, up: +up, hand };
 }
 
-const upName = (up) => (up === 1 ? 'A' : up);
+export const upName = (up) => (up === 1 ? 'A' : up);
 
 export function labelOf(key) {
   const { kind, n, late, up } = readSpot(key);
@@ -29,6 +29,34 @@ export function bestFor(key, h17) {
   const { kind, late, up, hand } = readSpot(key);
   const moves = (late ? 'HS' : 'HSDR') + (kind === 'p' ? 'P' : '');
   return bestOf(values(hand, up, moves, h17));
+}
+
+// The whole strategy chart. A cell is the best move and what to do instead when
+// the rules don't allow it: Ds is double, otherwise stay.
+export const DEALER = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1];
+
+export function chart(h17) {
+  const row = (kind, n, name) => ({
+    name,
+    cells: DEALER.map((up) => {
+      const key = `${kind}${n}-${up}`;
+      const move = bestFor(key, h17);
+      const other = 'DR'.includes(move) ? bestFor(`${kind}${n}m-${up}`, h17) : '';
+      return { key, move, other };
+    }),
+  });
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  return [
+    { title: 'Hard hands', rows: [row('h', 8, '5–8'), ...range(9, 17).map((n) => row('h', n, `${n}`)), row('h', 18, '18+')] },
+    { title: 'Soft hands', rows: range(13, 20).map((n) => row('s', n, `A,${n - 11}`)) },
+    { title: 'Pairs', rows: [1, ...range(2, 10)].map((n) => row('p', n, `${upName(n)},${upName(n)}`)) },
+  ];
+}
+
+// The chart cell a spot belongs to.
+export function chartKey(key) {
+  const { kind, n, up } = readSpot(key);
+  return `${kind}${kind === 'h' ? Math.min(Math.max(n, 8), 18) : n}-${up}`;
 }
 
 // The spot a player faces, with the value of every allowed move.

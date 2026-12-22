@@ -13,6 +13,10 @@ const write = (key, value) => {
 export const loadSettings = (defaults) => ({ ...defaults, ...read('blackjack.settings', {}) });
 export const saveSettings = (settings) => write('blackjack.settings', settings);
 
+// The Random hand in play, so a reload can't be used to get a new one.
+export const loadHand = () => read('blackjack.hand', null);
+export const saveHand = (hand) => write('blackjack.hand', hand);
+
 // Newest copy of each spot wins; anything from before the last reset is dropped.
 export function merge(a, b, resetAt = 0) {
   const out = {};

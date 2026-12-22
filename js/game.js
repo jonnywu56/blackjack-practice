@@ -24,6 +24,21 @@ export class Round {
     if (valueOf(this.dealer[0]) !== 1) this.peek();
   }
 
+  // A plain copy to save, and the round it came from. Every draw is random, so
+  // the rest of the shoe is just the cards not on the table.
+  save() {
+    const { h17, dealer, hands, active, insured, insuranceNet, phase } = this;
+    return { h17, dealer, hands, active, insured, insuranceNet, phase };
+  }
+
+  static restore(saved) {
+    const round = new Round();
+    round.shoe.push(...round.dealer, ...round.hands[0].cards);
+    Object.assign(round, structuredClone(saved));
+    for (const card of [...round.dealer, ...round.hands.flatMap((h) => h.cards)]) round.take(card);
+    return round;
+  }
+
   newHand(cards, fromSplit = false) {
     return { cards, fromSplit, bet: 1, over: false, surrendered: false, result: '', net: 0 };
   }

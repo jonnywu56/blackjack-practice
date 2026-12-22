@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Round, scoreOf } from '../js/game.js';
-import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally } from '../js/trainer.js';
+import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey } from '../js/trainer.js';
 import { merge, Store } from '../js/store.js';
 
 function seeded(a) {
@@ -96,6 +96,43 @@ test('missed spots come up more, then fade once fixed', () => {
   for (let i = 0; i < 5; i++) e = record(e, true);
   assert.equal(weakSpots({ 'h12-3': e }).length, 0);
   assert.ok(weightOf(e) < 1); assert.equal(e.miss, 1); assert.equal(e.n, 6);
+});
+
+test('a saved round carries on exactly where it was', () => {
+  const rng = seeded(5);
+  for (let i = 0; i < 3000; i++) {
+    let r = new Round({ rng });
+    for (;;) {
+      const before = r.save();
+      r = Round.restore(JSON.parse(JSON.stringify(before)));
+      assert.deepEqual(r.save(), before);
+      const onTable = r.dealer.length + r.hands.reduce((n, h) => n + h.cards.length, 0);
+      assert.equal(r.shoe.length + onTable, 312);
+      if (r.phase === 'done') break;
+      if (r.phase === 'insurance') r.insure(rng() < 0.5);
+      else { const m = r.legal(); r.act(m.includes('P') ? 'P' : m[Math.floor(rng() * m.length)]); }
+    }
+  }
+});
+
+test('the chart covers every hand, with the right fallbacks', () => {
+  const cells = (h17) => new Map(chart(h17).flatMap(({ rows }) => rows.flatMap((r) => r.cells)).map((c) => [c.key, c.move + c.other.toLowerCase()]));
+  const hits = cells(true), stands = cells(false);
+  assert.equal(hits.size, 290);
+  const want = { 'h16-10': 'Rh', 'h17-1': 'Rs', 'p8-1': 'Rp', 's18-2': 'Ds', 's18-9': 'H', 's19-6': 'Ds', 'h11-1': 'Dh', 'h12-4': 'S', 'p9-7': 'S' };
+  for (const key in want) assert.equal(hits.get(key), want[key], key);
+  const wantS17 = { 'h17-1': 'S', 'p8-1': 'P', 's18-2': 'S', 's19-6': 'S', 'h11-1': 'H', 'h15-1': 'H' };
+  for (const key in wantS17) assert.equal(stands.get(key), wantS17[key], key);
+  assert.equal([...hits].filter(([k, v]) => v !== stands.get(k)).length, 6);
+  const rng = seeded(9);
+  for (let i = 0; i < 5000; i++) {
+    const r = new Round({ rng }); r.insure(false);
+    while (r.phase === 'play') {
+      const m = r.legal(); const { key, best } = spotFor(r.hand.cards, r.up, m, true);
+      assert.ok(hits.get(chartKey(key))?.toUpperCase().includes(best), key);
+      r.act(m.includes('P') ? 'P' : m[Math.floor(rng() * m.length)]);
+    }
+  }
 });
 
 test('the score counts hands, not decisions', () => {

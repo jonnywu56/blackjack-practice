@@ -57,8 +57,16 @@
   <aside>
     <section class="toggles" aria-label="Settings">
       <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
+      <label><input type="checkbox" role="switch" id="chart"><span>Show strategy chart<small>The best move for every hand. Hands played with it open don't count.</small></span></label>
       <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
-      <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands.</small></span></label>
+      <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands. Applies from the next hand.</small></span></label>
+    </section>
+
+    <section id="chart-section" hidden>
+      <h2>Strategy chart</h2>
+      <p class="key"><span><b class="H">H</b> Hit</span> <span><b class="S">S</b> Stay</span> <span><b class="D">D</b> Double</span> <span><b class="P">P</b> Split</span> <span><b class="R">R</b> Surrender</span></p>
+      <p class="note">Dealer's card runs across the top. A small second letter is what to do if you can't: Ds means double, or stay.</p>
+      <div id="chart-table"></div>
     </section>
 
     <section>
