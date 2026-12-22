@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blackjack practice</title>
+<meta name="claude:search" content="A blackjack basic strategy trainer. Play random hands from a 6-deck shoe or drill rare, tricky hands in Challenge mode, choosing hit, stay, double, split, surrender or insurance. It grades each move, can show the best play and each move's average payout, and tracks weak spots. Blue casino felt with white playing cards.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bevan&family=Figtree:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <section class="felt" aria-label="Table">
+    <header>
+      <h1>Blackjack practice</h1>
+      <div class="modes" role="group" aria-label="Mode">
+        <button type="button" id="mode-random">Random</button>
+        <button type="button" id="mode-challenge">Challenge</button>
+      </div>
+    </header>
+    <p id="tally"></p>
+
+    <div class="table">
+      <div class="seat">
+        <div id="dealer" class="cards"></div>
+        <p id="dealer-total" class="total"></p>
+      </div>
+      <svg class="print" viewBox="0 0 600 68" role="img" aria-label="Blackjack pays 3 to 2">
+        <path id="arc" d="M20 22 Q300 92 580 22" fill="none"/>
+        <text class="big"><textPath href="#arc" startOffset="50%">Blackjack pays 3 to 2</textPath></text>
+      </svg>
+      <p id="rule"></p>
+      <div id="hands"></div>
+    </div>
+
+    <div id="actions">
+      <div id="moves" class="row">
+        <button type="button" data-move="H">Hit <kbd>H</kbd></button>
+        <button type="button" data-move="S">Stay <kbd>S</kbd></button>
+        <button type="button" data-move="D">Double <kbd>D</kbd></button>
+        <button type="button" data-move="P">Split <kbd>P</kbd></button>
+        <button type="button" data-move="R">Surrender <kbd>R</kbd></button>
+      </div>
+      <div id="insurance" class="row two" hidden>
+        <button type="button" id="insure-yes">Take insurance <kbd>Y</kbd></button>
+        <button type="button" id="insure-no">No insurance <kbd>N</kbd></button>
+      </div>
+      <div id="after" class="row one" hidden>
+        <button type="button" id="next">Next hand <kbd>Space</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <section id="feedback" aria-live="polite"></section>
+    <section id="payout-table" hidden></section>
+
+    <section class="toggles" aria-label="Settings">
+      <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
+      <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>What each move wins or loses on average, after you act.</small></span></label>
+      <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands.</small></span></label>
+    </section>
+
+    <section>
+      <h2>Weak spots</h2>
+      <div id="weak"></div>
+      <p class="foot"><span id="saved"></span> <button type="button" id="reset">Reset stats</button></p>
+    </section>
+  </aside>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

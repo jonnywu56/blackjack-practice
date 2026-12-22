@@ -1,2 +1,39 @@
-# blackjack-practice
-Practice blackjack basic strategy
+# Blackjack practice
+
+A web page for practising blackjack basic strategy.
+
+- **Random** plays full hands from a freshly shuffled 6-deck shoe and checks every decision.
+- **Challenge** drills rare and commonly missed hands, one decision each. Hands you have recently missed come up more often.
+- **Show optimal strategy** marks the best move before you act. Those hands don't count towards your stats.
+- **Show payouts** lists what each move wins or loses on average.
+- **Weak spots** lists hands you missed in your last 5 tries at them.
+
+## Rules
+
+6 decks, blackjack pays 3 to 2, dealer hits soft 17 (can be switched off), double any two cards, double after split, split to 4 hands, split aces get one card each, late surrender, insurance pays 2 to 1.
+
+## Run it
+
+There is nothing to install or build. The page needs a local server because it uses JavaScript modules:
+
+```bash
+npm start
+```
+
+Then open http://localhost:8021. `npm test` runs the tests (Node only, no packages).
+
+## How it works
+
+| File | Job |
+|---|---|
+| `js/engine.js` | Works out the average result of every move, and so the best one |
+| `js/game.js` | Deals and settles a round |
+| `js/trainer.js` | Names and grades each decision, picks Challenge hands |
+| `js/store.js` | Saves stats |
+| `js/app.js` | Draws the page |
+
+The best move comes from the calculated payouts, not a typed-in chart. The tests check it against a published chart for both soft 17 rules. Payouts assume a fresh shoe and that the dealer has already checked for blackjack.
+
+## Hosting
+
+The page is published as a private Claude artifact, where stats sync between devices through its database. All of that is in `js/store.js`. On any other static host, such as GitHub Pages, the same files work unchanged and stats stay in each browser.
