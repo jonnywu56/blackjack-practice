@@ -9,8 +9,11 @@ import { Round, valueOf } from './game.js';
 const RECENT = 5;   // tries remembered per spot, so this many right in a row clears it
 const STRUGGLE = 2; // misses among those before a spot counts as weak
 
+const SPOT = /^([hsp])(\d+)(m?)-(\d+)$/;
+export const isSpot = (key) => key === 'insurance' || SPOT.test(key);
+
 export function readSpot(key) {
-  const [, kind, n, late, up] = key.match(/^([hsp])(\d+)(m?)-(\d+)$/);
+  const [, kind, n, late, up] = key.match(SPOT);
   const hand = kind === 'p'
     ? { ...handOf([+n, +n]), pair: +n }
     : { total: +n, soft: kind === 's', pair: 0 };

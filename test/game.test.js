@@ -206,10 +206,11 @@ test('a failed save is kept and sent later', async () => {
 });
 
 test('stats from two devices merge, and a reset sticks', () => {
-  const a = { x: { n: 3, t: 30 }, y: { n: 1, t: 5 } };
-  const b = { x: { n: 2, t: 20 }, z: { n: 1, t: 40 } };
+  const a = { 'h16-10': { n: 3, t: 30 }, 's18-9': { n: 1, t: 5 } };
+  const b = { 'h16-10': { n: 2, t: 20 }, insurance: { n: 1, t: 40 } };
   assert.deepEqual(merge(a, b), { ...b, ...a });
-  assert.deepEqual(merge(a, b, 25), { x: a.x, z: b.z });
+  assert.deepEqual(merge(a, b, 25), { 'h16-10': a['h16-10'], insurance: b.insurance });
+  assert.deepEqual(merge({ zzz: { n: 1, t: 50 }, 'h9-2': null }, {}), {}, 'damaged entries are dropped');
 });
 
 test('answers given before the first sync add to what is already saved', async () => {

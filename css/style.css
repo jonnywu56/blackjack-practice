@@ -47,6 +47,9 @@ header { display: flex; justify-content: space-between; align-items: center; gap
   display: grid; place-items: center; font-size: calc(var(--w) * .56); line-height: 1; animation: deal .18s ease-out;
 }
 .card + .card { margin-left: calc(var(--w) * -.42); }
+/* Long hands overlap more so they fit a phone. */
+.cards:has(> :nth-child(7)) .card + .card { margin-left: calc(var(--w) * -.6); }
+.cards:has(> :nth-child(9)) .card + .card { margin-left: calc(var(--w) * -.72); }
 .card.red { color: #cf1f2e; }
 .card b { position: absolute; top: 6%; left: 9%; font-size: calc(var(--w) * .3); line-height: 1; }
 .card.back { background: repeating-linear-gradient(45deg, #cf1f2e 0 5px, #e8727b 5px 8px); border: 5px solid #fff; }
