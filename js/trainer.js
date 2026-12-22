@@ -6,8 +6,7 @@
 import { values, bestOf, handOf } from './engine.js';
 import { Round, valueOf } from './game.js';
 
-const RECENT = 5;   // tries remembered per spot, so this many right in a row clears it
-const STRUGGLE = 2; // misses among those before a spot counts as weak
+const RECENT = 5; // tries remembered per spot
 
 const SPOT = /^([hsp])(\d+)(m?)-(\d+)$/;
 export const isSpot = (key) => key === 'insurance' || SPOT.test(key);
@@ -113,22 +112,18 @@ export class Tally {
 
 const recentMisses = (entry) => [...(entry?.recent ?? '')].filter((c) => c === '0').length;
 
-// Spots missed at least `misses` times lately, worst first.
-export function weakSpots(stats, misses = STRUGGLE) {
+// Missed, and not yet right twice in a row since.
+const isWeak = (entry) => recentMisses(entry) > 0 && !entry.recent.endsWith('11');
+
+// Every weak spot, worst first.
+export function weakSpots(stats) {
   return Object.entries(stats)
-    .filter(([, e]) => recentMisses(e) >= misses)
+    .filter(([, e]) => isWeak(e))
     .sort(([, a], [, b]) => recentMisses(b) - recentMisses(a) || b.miss / b.n - a.miss / a.n || b.t - a.t);
 }
 
-// The weak spots, and separately the spots with a single recent miss.
-export function missedSpots(stats) {
-  const weak = weakSpots(stats);
-  return { weak, once: weakSpots(stats, 1).slice(weak.length) };
-}
-
 export function weightOf(entry) {
-  const misses = recentMisses(entry);
-  if (misses) return 1 + 3 * misses;
+  if (isWeak(entry)) return 1 + 3 * recentMisses(entry);
   return entry?.n >= 3 ? 0.4 : 1;
 }
 
@@ -179,9 +174,9 @@ export function dealSpot(key, rng = Math.random) {
   return { player, up: card(up) };
 }
 
-// Tricky spots plus anything missed even once, leaning towards recent misses.
+// Tricky spots plus the weak ones, leaning towards the weak ones.
 export function nextSpot(stats, avoid = [], rng = Math.random) {
-  const missed = weakSpots(stats, 1).map(([key]) => key)
+  const missed = weakSpots(stats).map(([key]) => key)
     .filter((key) => key !== 'insurance' && dealSpot(key)); // Challenge has no insurance
   const pool = [...new Set([...TRICKY, ...missed])].filter((key) => !avoid.includes(key));
   let at = rng() * pool.reduce((sum, key) => sum + weightOf(stats[key]), 0);

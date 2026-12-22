@@ -57,25 +57,25 @@
   <aside>
     <section class="toggles" aria-label="Settings">
       <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
-      <label><input type="checkbox" role="switch" id="chart"><span>Show strategy chart<small>The best move for every hand. Hands played with it open don't count.</small></span></label>
       <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
       <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands. Applies from the next hand.</small></span></label>
     </section>
 
-    <section id="chart-section" hidden>
-      <h2>Strategy chart</h2>
+    <details id="weak-section">
+      <summary><h2>Weak spots</h2><span id="weak-count"></span></summary>
+      <div id="weak"></div>
+      <p class="foot"><span id="saved"></span> <button type="button" id="reset-weak">Reset weak spots</button></p>
+    </details>
+
+    <details id="chart-section">
+      <summary><h2>Strategy chart</h2></summary>
+      <p class="note">Hands you play after looking at this don't count.</p>
       <p class="key"><span><b class="H">H</b> Hit</span> <span><b class="S">S</b> Stay</span> <span><b class="D">D</b> Double</span> <span><b class="P">P</b> Split</span> <span><b class="R">R</b> Surrender</span></p>
       <p class="note">Dealer's card runs across the top. A small second letter is what to do if you can't: Ds means double, or stay.</p>
       <div id="chart-table"></div>
       <h3>Insurance</h3>
       <p id="chart-insurance"><b>Always decline.</b> That includes "even money" when you have blackjack. It pays 2 to 1, but the dealer has blackjack less than 1 time in 3, so you lose about 7% of what you put on it.</p>
-    </section>
-
-    <section>
-      <h2>Weak spots</h2>
-      <div id="weak"></div>
-      <p class="foot"><span id="saved"></span> <button type="button" id="reset-weak">Reset weak spots</button></p>
-    </section>
+    </details>
   </aside>
 </main>
 <script type="module" src="js/app.js"></script>

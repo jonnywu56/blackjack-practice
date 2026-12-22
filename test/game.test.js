@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Round, scoreOf } from '../js/game.js';
-import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, missedSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey, drillRound, playOut } from '../js/trainer.js';
+import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey, drillRound, playOut } from '../js/trainer.js';
 import { merge, Store } from '../js/store.js';
 
 function seeded(a) {
@@ -107,12 +107,14 @@ test('challenge hands play out to the payout shown', () => {
 test('missed spots come up more, then fade once fixed', () => {
   let e = record(undefined, false);
   assert.ok(weightOf(e) > weightOf(undefined));
-  assert.equal(weakSpots({ 'h16-10': e }).length, 0, 'one miss is not a weak spot yet');
+  const listed = (...answers) => weakSpots({ 'h16-10': answers.reduce((s, right) => record(s, right), undefined) }).length;
+  assert.equal(listed(true), 0);
+  assert.equal(listed(false), 1, 'one miss lists it');
+  assert.equal(listed(false, true), 1);
+  assert.equal(listed(false, true, true), 0, 'two right in a row clears it');
+  assert.equal(listed(false, true, false, true), 1, 'a miss in between starts again');
+  assert.equal(listed(false, true, true, false), 1);
   const twice = record(e, false);
-  assert.equal(weakSpots({ 'h16-10': twice, insurance: twice }).length, 2);
-  assert.equal(weakSpots({ insurance: e }).length, 0);
-  const { weak, once } = missedSpots({ 'h12-3': e, 'h16-10': twice, 'h9-2': { n: 1, miss: 0, recent: '1', t: 1 } });
-  assert.deepEqual([weak, once].map((l) => l.map(([key]) => key)), [['h16-10'], ['h12-3']]);
   for (let i = 0; i < 500; i++) assert.notEqual(nextSpot({ insurance: twice }), 'insurance');
   const stats = { 'h12-3': e };
   const rng = seeded(3);
