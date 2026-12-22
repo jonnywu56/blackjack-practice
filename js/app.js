@@ -17,7 +17,7 @@ let round;          // random mode: the Round being played
 let drill;          // challenge mode: { player, up, legal, h17, answered }
 let last = null;    // the decision just graded: { key, move, best, ev, right, counted }
 const lasts = { random: null, challenge: null }; // the same, for the mode you left
-let pause = null;   // while the answer is showing: { timer, move, resume }
+let waiting = false; // random mode: the answer is up and the hand isn't over
 let recentKeys = []; // challenge spots not to repeat yet
 let streak = 0;
 const tallies = { random: new Tally(), challenge: new Tally() }; // since the page opened
@@ -37,9 +37,6 @@ function el(tag, className, text) {
 }
 
 // ---- Play ----
-
-// How long the answer shows before a Random hand carries on.
-const PAUSE = { right: 900, wrong: 2200 };
 
 function deal() {
   last = null;
@@ -62,7 +59,7 @@ function bankRound() {
   saveSettings(settings);
 }
 
-const phase = () => (pause ? 'pause' : isDrill() ? (drill.answered ? 'done' : 'play') : round.phase);
+const phase = () => (isDrill() ? (drill.answered ? 'done' : 'play') : waiting ? 'answer' : round.phase);
 const legal = () => (phase() !== 'play' ? '' : isDrill() ? drill.legal : round.legal());
 
 // The soft 17 rule for the hand in play. Changing it applies from the next one.
@@ -88,21 +85,22 @@ function grade(key, move, { ev, best }) {
   store.answer(key, right);
 }
 
-// Show the answer for a moment, then play the move.
-function playAfterPause(move) {
-  const resume = () => {
-    clearTimeout(pause.timer);
-    pause = null;
-    playMove(move);
-    render();
-  };
-  pause = { move, resume, timer: setTimeout(resume, last.right ? PAUSE.right : PAUSE.wrong) };
-}
-
+// Plays at once. If the hand goes on, the answer stays up until Continue.
 function playMove(move) {
   if (move === 'Y' || move === 'N') round.insure(move === 'Y');
   else round.act(move);
-  if (round.phase === 'done') bankRound();
+  waiting = round.phase !== 'done';
+  if (!waiting) bankRound();
+}
+
+// The one button for moving on: to your next decision, or the next hand.
+function carryOn() {
+  if (phase() === 'done') deal();
+  else if (phase() === 'answer') {
+    waiting = false;
+    last = null;
+    render();
+  }
 }
 
 function act(move) {
@@ -112,7 +110,7 @@ function act(move) {
   if (isDrill()) {
     drill.answered = true;
     tallies.challenge.finish();
-  } else playAfterPause(move);
+  } else playMove(move);
   render();
 }
 
@@ -122,14 +120,13 @@ const INSURANCE = { ev: { Y: INSURANCE_EV / 2, N: 0 }, best: 'N' };
 function insure(move) {
   if (phase() !== 'insurance') return;
   grade('insurance', move, INSURANCE);
-  playAfterPause(move);
+  playMove(move);
   render();
 }
 
 // Each mode keeps its own hand, so switching can't be used to get a new one.
 function switchMode(mode) {
   if (settings.mode === mode) return;
-  pause?.resume();
   lasts[settings.mode] = last;
   settings.mode = mode;
   saveSettings(settings);
@@ -142,7 +139,7 @@ function keepHand() {
   if (!round) return;
   const { decisions, missed, hinted } = tallies.random;
   saveHand({
-    round: round.save(), last: isDrill() ? lasts.random : last, move: pause?.move, tally: { decisions, missed, hinted },
+    round: round.save(), last: isDrill() ? lasts.random : last, waiting, tally: { decisions, missed, hinted },
   });
 }
 
@@ -153,8 +150,8 @@ function restoreHand() {
     round = Round.restore(saved.round);
     lasts.random = saved.last;
     Object.assign(tallies.random, saved.tally);
-    if (saved.move) playMove(saved.move); // closed while the answer was showing
-  } catch { round = undefined; lasts.random = null; }
+    waiting = !!saved.waiting && !!saved.last;
+  } catch { round = undefined; lasts.random = null; waiting = false; }
 }
 
 // ---- Draw ----
@@ -220,15 +217,15 @@ function renderTable() {
   });
 }
 
-// The answered decision stays on the buttons through the pause, and until the
-// next hand if it ended this one.
+// The answered decision stays on the buttons until you carry on.
 function renderActions(spot) {
   const now = phase();
-  const answer = now === 'pause' || now === 'done' ? last : null;
+  const answer = now === 'answer' || now === 'done' ? last : null;
   const insuring = now === 'insurance' || answer?.key === 'insurance';
   $('moves').hidden = insuring;
   $('insurance').hidden = !insuring;
-  $('next').classList.toggle('waiting', now !== 'done');
+  $('next').classList.toggle('waiting', now !== 'answer' && now !== 'done');
+  $('next').firstChild.data = now === 'answer' ? 'Continue ' : 'Next hand ';
 
   const allowed = now === 'insurance' ? 'YN' : legal();
   const ev = !settings.payouts ? null
@@ -251,7 +248,7 @@ function renderActions(spot) {
   }
   // A disabled button that keeps focus can swallow the Space key.
   if (answer && document.activeElement?.disabled) document.activeElement.blur();
-  if (now === 'done' && [document.body, null].includes(document.activeElement)) $('next').focus({ preventScroll: true });
+  if ((now === 'answer' || now === 'done') && [document.body, null].includes(document.activeElement)) $('next').focus({ preventScroll: true });
 }
 
 const NAMES = { ...MOVES, Y: 'Insurance', N: 'No insurance' };
@@ -358,8 +355,7 @@ $('insurance').addEventListener('click', (e) => {
   const move = e.target.closest('button')?.dataset.move;
   if (move) insure(move);
 });
-document.querySelector('.table').addEventListener('click', () => pause?.resume()); // skip the wait
-$('next').addEventListener('click', deal);
+$('next').addEventListener('click', carryOn);
 
 // Erasing takes a second tap within a few seconds.
 function confirmTwice(id, erase) {
@@ -390,8 +386,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' || e.key === 'Enter') {
     if (e.target.closest?.('button, input')) return;
     e.preventDefault();
-    if (pause) pause.resume();
-    else if (phase() === 'done') deal();
+    carryOn();
   } else if (phase() === 'insurance' && (key === 'Y' || key === 'N')) insure(key);
   else if (key in MOVES) act(key);
 });
