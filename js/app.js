@@ -5,13 +5,18 @@ import { Store, loadSettings, saveSettings } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const settings = loadSettings({
-  mode: 'random', hint: false, payouts: false, h17: true, bank: 0, bestStreak: 0,
+  mode: 'random', hint: false, payouts: true, h17: true, bank: 0, bestStreak: 0, version: 1,
 });
+if (settings.version < 2) { // payouts used to be off unless turned on
+  settings.payouts = true;
+  settings.version = 2;
+}
 const store = new Store(() => renderWeak());
 
 let round;          // random mode: the Round being played
 let drill;          // challenge mode: { key, player, up, legal, answered }
-let last = null;    // the decision just graded
+let last = null;    // the decision just graded: { key, move, best, ev, right, counted }
+let pause = null;   // while the answer is showing: { timer, resume }
 let recentKeys = []; // challenge spots not to repeat yet
 let streak = 0;
 const tallies = { random: new Tally(), challenge: new Tally() }; // since the page opened
@@ -32,7 +37,12 @@ function el(tag, className, text) {
 
 // ---- Play ----
 
+// How long the answer shows before a Random hand carries on.
+const PAUSE = { right: 900, wrong: 2200 };
+
 function deal() {
+  clearTimeout(pause?.timer);
+  pause = null;
   last = null;
   tallies[settings.mode].start();
   if (isDrill()) {
@@ -53,8 +63,8 @@ function bankRound() {
   saveSettings(settings);
 }
 
-const phase = () => (isDrill() ? (drill.answered ? 'done' : 'play') : round.phase);
-const legal = () => (isDrill() ? (drill.answered ? '' : drill.legal) : round.legal());
+const phase = () => (pause ? 'pause' : isDrill() ? (drill.answered ? 'done' : 'play') : round.phase);
+const legal = () => (phase() !== 'play' ? '' : isDrill() ? drill.legal : round.legal());
 
 function currentSpot() {
   if (phase() !== 'play') return null;
@@ -63,8 +73,9 @@ function currentSpot() {
     : spotFor(round.hand.cards, round.up, round.legal(), settings.h17);
 }
 
-function grade(key, right, details) {
-  last = { key, right, counted: !settings.hint, ...details };
+function grade(key, move, { ev, best }) {
+  const right = move === best;
+  last = { key, move, ev, best, right, counted: !settings.hint };
   tallies[settings.mode].decide(right, settings.hint);
   if (!last.counted) return;
   if (isDrill()) {
@@ -75,26 +86,36 @@ function grade(key, right, details) {
   store.answer(key, right);
 }
 
+// Show the answer for a moment, then play the move.
+function playAfterPause(play) {
+  const resume = () => {
+    clearTimeout(pause.timer);
+    pause = null;
+    play();
+    if (round.phase === 'done') bankRound();
+    render();
+  };
+  pause = { resume, timer: setTimeout(resume, last.right ? PAUSE.right : PAUSE.wrong) };
+}
+
 function act(move) {
   if (!legal().includes(move)) return;
   const spot = currentSpot();
-  grade(spot.key, move === spot.best, { ...spot, move });
+  grade(spot.key, move, spot);
   if (isDrill()) {
     drill.answered = true;
     tallies.challenge.finish();
-  }
-  else {
-    round.act(move);
-    if (round.phase === 'done') bankRound();
-  }
+  } else playAfterPause(() => round.act(move));
   render();
 }
 
-function insure(yes) {
+// Insurance costs half the bet, so its value is halved to match the others.
+const INSURANCE = { ev: { Y: INSURANCE_EV / 2, N: 0 }, best: 'N' };
+
+function insure(move) {
   if (phase() !== 'insurance') return;
-  grade('insurance', !yes, {});
-  round.insure(yes);
-  if (round.phase === 'done') bankRound();
+  grade('insurance', move, INSURANCE);
+  playAfterPause(() => round.insure(move === 'Y'));
   render();
 }
 
@@ -161,70 +182,54 @@ function renderTable() {
   });
 }
 
-// The rows of buttons share one place, so ignore a tap that lands just after
-// they swap: it was meant for the button that used to be there.
-let row, swappedAt = 0;
-$('actions').addEventListener('click', (e) => {
-  if (e.detail > 0 && performance.now() - swappedAt < 350) e.stopPropagation();
-}, true);
-
+// The answered decision stays on the buttons through the pause, and until the
+// next hand if it ended this one.
 function renderActions(spot) {
   const now = phase();
-  if (row !== now) [row, swappedAt] = [now, performance.now()];
-  const hadFocus = $('actions').contains(document.activeElement);
-  $('moves').hidden = now !== 'play';
-  $('insurance').hidden = now !== 'insurance';
-  $('after').hidden = now !== 'done';
-  const allowed = legal();
-  for (const button of $('moves').children) {
-    button.disabled = !allowed.includes(button.dataset.move);
-    button.classList.toggle('best', settings.hint && spot?.best === button.dataset.move);
+  const answer = now === 'pause' || now === 'done' ? last : null;
+  const insuring = now === 'insurance' || answer?.key === 'insurance';
+  $('moves').hidden = insuring;
+  $('insurance').hidden = !insuring;
+  $('next').classList.toggle('waiting', now !== 'done');
+
+  const allowed = now === 'insurance' ? 'YN' : legal();
+  const ev = !settings.payouts ? null
+    : answer ? answer.ev
+    : !settings.hint ? null // would give the answer away
+    : now === 'insurance' ? INSURANCE.ev : spot?.ev;
+  // One more decimal when another move would read the same as the best one.
+  const texts = Object.values(ev ?? {}).map((n) => signed(n));
+  const top = signed(Math.max(...Object.values(ev ?? {})));
+  const digits = texts.filter((text) => text === top).length > 1 ? 3 : 2;
+  const hinted = settings.hint && !answer && (now === 'insurance' ? INSURANCE.best : spot?.best);
+  for (const button of $(insuring ? 'insurance' : 'moves').children) {
+    const { move } = button.dataset;
+    button.disabled = !allowed.includes(move);
+    button.classList.toggle('best', hinted === move);
+    button.classList.toggle('good', answer?.best === move);
+    button.classList.toggle('bad', answer?.move === move && !answer.right);
+    button.querySelector('.ev')?.remove();
+    if (ev && move in ev) button.append(el('span', 'ev', signed(ev[move], digits)));
   }
-  $('insure-no').classList.toggle('best', settings.hint);
-  if (now === 'done' && hadFocus) $('next').focus();
+  // A disabled button that keeps focus can swallow the Space key.
+  if (answer && document.activeElement?.disabled) document.activeElement.blur();
+  if (now === 'done' && [document.body, null].includes(document.activeElement)) $('next').focus({ preventScroll: true });
 }
 
-function renderFeedback(spot) {
-  const box = $('feedback');
+const NAMES = { ...MOVES, Y: 'Insurance', N: 'No insurance' };
+
+function renderVerdict() {
+  const box = $('verdict');
+  $('print').hidden = !!last;
   box.className = last ? (last.right ? 'right' : 'wrong') : '';
-  box.replaceChildren();
-  const say = (title, text) => box.append(el('strong', '', title), el('p', '', text));
-
-  if (!last) {
-    if (phase() === 'insurance') say('Insurance?', 'The dealer shows an ace. It costs half your bet.');
-    else if (phase() === 'done') say('Nothing to decide', 'That hand was over as soon as it was dealt.');
-    else say('Your move', isDrill() ? 'One decision per hand. Pick the best play.' : 'Every decision gets checked as you go.');
-  } else if (last.key === 'insurance') {
-    const cost = `Insurance loses about ${Math.abs(INSURANCE_EV * 100).toFixed(0)}% of what you put on it.`;
-    say(last.right ? 'Right, skip insurance' : 'Skip insurance', cost);
-  } else {
-    const name = labelOf(last.key);
-    if (last.right) say(`Right: ${MOVES[last.move]}`, name);
-    else {
-      const cost = last.ev[last.best] - last.ev[last.move];
-      const amount = cost < 0.005 ? 'less than 0.01' : cost.toFixed(2);
-      say(`Miss: ${MOVES[last.best]} was best`, `${name}. ${MOVES[last.move]} cost you ${amount} units on average.`);
-    }
-  }
-  if (last && !last.counted) box.append(el('p', '', 'Not counted, because the hint was on.'));
-
-  // Before you act, payouts would give the answer away, so they need the hint on.
-  const shown = settings.hint && spot ? spot : last?.ev ? last : null;
-  const table = $('payout-table');
-  table.hidden = !settings.payouts || !shown;
-  if (table.hidden) return;
-  table.replaceChildren(...Object.entries(shown.ev).sort((a, b) => b[1] - a[1]).map(([move, ev]) => {
-    const row = el('div', `pay${move === shown.best ? ' top' : ''}`);
-    const bar = el('span', 'bar');
-    const fill = el('i', ev > 0 ? 'up' : '');
-    const width = Math.min(Math.abs(ev), 1) * 50;
-    fill.style.width = `${width}%`;
-    fill.style.left = `${ev > 0 ? 50 : 50 - width}%`;
-    bar.append(fill);
-    row.append(el('span', '', MOVES[move]), bar, el('span', '', signed(ev)));
-    return row;
-  }));
-  table.append(el('p', '', `${labelOf(shown.key)}: average units won or lost per 1 unit bet.`));
+  if (!last) { box.replaceChildren(); return; }
+  const cost = last.ev[last.best] - last.ev[last.move];
+  let text = last.key === 'insurance' ? '' : `${labelOf(last.key)}. `;
+  if (!last.right) text += `${NAMES[last.move]} costs ${cost < 0.005 ? 'less than 0.01' : cost.toFixed(2)} units more on average.`;
+  if (!last.counted) text += ' Not counted, the hint was on.';
+  const title = last.right ? `Right: ${NAMES[last.move]}` : `Miss: ${NAMES[last.best]} was best`;
+  const next = [el('strong', '', title), el('p', '', text.trim())];
+  if (box.textContent !== next.map((n) => n.textContent).join('')) box.replaceChildren(...next);
 }
 
 function renderTally() {
@@ -260,7 +265,7 @@ function render() {
   renderTally();
   renderTable();
   renderActions(spot);
-  renderFeedback(spot);
+  renderVerdict();
 }
 
 // ---- Controls ----
@@ -284,8 +289,11 @@ $('moves').addEventListener('click', (e) => {
   const move = e.target.closest('button')?.dataset.move;
   if (move) act(move);
 });
-$('insure-yes').addEventListener('click', () => insure(true));
-$('insure-no').addEventListener('click', () => insure(false));
+$('insurance').addEventListener('click', (e) => {
+  const move = e.target.closest('button')?.dataset.move;
+  if (move) insure(move);
+});
+document.querySelector('.table').addEventListener('click', () => pause?.resume()); // skip the wait
 $('next').addEventListener('click', deal);
 
 let resetTimer;
@@ -311,10 +319,11 @@ document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const key = e.key.toUpperCase();
   if (e.key === ' ' || e.key === 'Enter') {
-    if (phase() !== 'done' || e.target.closest?.('button, input')) return;
+    if (e.target.closest?.('button, input')) return;
     e.preventDefault();
-    deal();
-  } else if (phase() === 'insurance' && (key === 'Y' || key === 'N')) insure(key === 'Y');
+    if (pause) pause.resume();
+    else if (phase() === 'done') deal();
+  } else if (phase() === 'insurance' && (key === 'Y' || key === 'N')) insure(key);
   else if (key in MOVES) act(key);
 });
 

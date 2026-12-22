@@ -25,11 +25,16 @@
         <div id="dealer" class="cards"></div>
         <p id="dealer-total" class="total"></p>
       </div>
-      <svg class="print" viewBox="0 0 600 68" role="img" aria-label="Blackjack pays 3 to 2">
-        <path id="arc" d="M20 22 Q300 92 580 22" fill="none"/>
-        <text class="big"><textPath href="#arc" startOffset="50%">Blackjack pays 3 to 2</textPath></text>
-      </svg>
-      <p id="rule"></p>
+      <div class="middle">
+        <div id="print">
+          <svg viewBox="0 0 600 68" role="img" aria-label="Blackjack pays 3 to 2">
+            <path id="arc" d="M20 22 Q300 92 580 22" fill="none"/>
+            <text><textPath href="#arc" startOffset="50%">Blackjack pays 3 to 2</textPath></text>
+          </svg>
+          <p id="rule"></p>
+        </div>
+        <div id="verdict" aria-live="polite"></div>
+      </div>
       <div id="hands"></div>
     </div>
 
@@ -42,22 +47,17 @@
         <button type="button" data-move="R">Surrender <kbd>R</kbd></button>
       </div>
       <div id="insurance" class="row two" hidden>
-        <button type="button" id="insure-yes">Take insurance <kbd>Y</kbd></button>
-        <button type="button" id="insure-no">No insurance <kbd>N</kbd></button>
+        <button type="button" data-move="Y">Take insurance <kbd>Y</kbd></button>
+        <button type="button" data-move="N">No insurance <kbd>N</kbd></button>
       </div>
-      <div id="after" class="row one" hidden>
-        <button type="button" id="next">Next hand <kbd>Space</kbd></button>
-      </div>
+      <button type="button" id="next">Next hand <kbd>Space</kbd></button>
     </div>
   </section>
 
   <aside>
-    <section id="feedback" aria-live="polite"></section>
-    <section id="payout-table" hidden></section>
-
     <section class="toggles" aria-label="Settings">
       <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
-      <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>What each move wins or loses on average, after you act.</small></span></label>
+      <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
       <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands.</small></span></label>
     </section>
 
