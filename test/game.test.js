@@ -87,7 +87,9 @@ test('missed spots come up more, then fade once fixed', () => {
   assert.ok(weightOf(e) > weightOf(undefined));
   assert.equal(weakSpots({ 'h16-10': e }).length, 0, 'one miss is not a weak spot yet');
   const twice = record(e, false);
-  assert.equal(weakSpots({ 'h16-10': twice, insurance: twice }).length, 1);
+  assert.equal(weakSpots({ 'h16-10': twice, insurance: twice }).length, 2);
+  assert.equal(weakSpots({ insurance: e }).length, 0);
+  for (let i = 0; i < 500; i++) assert.notEqual(nextSpot({ insurance: twice }), 'insurance');
   const stats = { 'h12-3': e };
   const rng = seeded(3);
   let seen = 0;

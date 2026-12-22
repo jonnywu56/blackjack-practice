@@ -48,6 +48,7 @@ function deal() {
     drill = { ...dealSpot(key), legal: late ? 'HS' : `HSDR${kind === 'p' ? 'P' : ''}`, h17: settings.h17, answered: false };
   } else {
     round = new Round({ h17: settings.h17 });
+    waiting = false;
     if (round.phase === 'done') bankRound();
   }
   render();
@@ -293,6 +294,7 @@ function renderChart() {
   }
   // Point out the hand you just answered, never the one you're deciding.
   const spot = last && last.key !== 'insurance' ? chartKey(last.key) : '';
+  $('chart-insurance').classList.toggle('here', last?.key === 'insurance');
   for (const td of box.querySelectorAll('td')) td.classList.toggle('here', td.dataset.spot === spot);
 }
 
@@ -310,14 +312,13 @@ function renderWeak() {
   const box = $('weak');
   box.replaceChildren(...list.slice(0, 8).map(([key, e]) => {
     const row = el('div', 'weak');
-    row.append(el('b', '', labelOf(key)), el('b', '', MOVES[bestFor(key, settings.h17)]),
+    const [label, best] = key === 'insurance' ? ['Insurance', 'Decline'] : [labelOf(key), MOVES[bestFor(key, settings.h17)]];
+    row.append(el('b', '', label), el('b', '', best),
       el('small', '', `${e.n - e.miss} of ${e.n} right`));
     return row;
   }));
   if (!list.length) box.append(el('p', '', 'None right now. A hand you miss twice shows up here until you get it right a few times in a row.'));
   if (list.length > 8) box.append(el('p', '', `And ${list.length - 8} more.`));
-  const ins = store.stats.insurance;
-  if (ins?.miss) box.append(el('p', '', `Insurance: declined ${ins.n - ins.miss} of ${ins.n} times.`));
   $('saved').textContent = store.synced ? 'Synced across your devices' : 'Saved in this browser';
 }
 
@@ -370,13 +371,12 @@ function confirmTwice(id, erase) {
   });
 }
 
-// Clears the numbers beside the button: units and score, or streaks and score.
-// The hand in play carries on.
-confirmTwice('reset-stats', () => {
-  Object.assign(tallies[settings.mode], { hands: 0, right: 0 });
+// A fresh start in this mode: zero the numbers beside the button and redeal.
+$('reset-stats').addEventListener('click', () => {
+  tallies[settings.mode] = new Tally();
   if (isDrill()) { streak = 0; settings.bestStreak = 0; } else settings.bank = 0;
   saveSettings(settings);
-  renderTally();
+  deal();
 });
 confirmTwice('reset-weak', () => store.reset());
 

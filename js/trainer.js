@@ -113,7 +113,7 @@ const recentMisses = (entry) => [...(entry?.recent ?? '')].filter((c) => c === '
 // Spots missed at least `misses` times lately, worst first.
 export function weakSpots(stats, misses = STRUGGLE) {
   return Object.entries(stats)
-    .filter(([key, e]) => key !== 'insurance' && recentMisses(e) >= misses)
+    .filter(([, e]) => recentMisses(e) >= misses)
     .sort(([, a], [, b]) => recentMisses(b) - recentMisses(a) || b.miss / b.n - a.miss / a.n || b.t - a.t);
 }
 
@@ -156,7 +156,8 @@ export function dealSpot(key, rng = Math.random) {
 
 // Tricky spots plus anything missed even once, leaning towards recent misses.
 export function nextSpot(stats, avoid = [], rng = Math.random) {
-  const missed = weakSpots(stats, 1).map(([key]) => key).filter((key) => dealSpot(key));
+  const missed = weakSpots(stats, 1).map(([key]) => key)
+    .filter((key) => key !== 'insurance' && dealSpot(key)); // Challenge has no insurance
   const pool = [...new Set([...TRICKY, ...missed])].filter((key) => !avoid.includes(key));
   let at = rng() * pool.reduce((sum, key) => sum + weightOf(stats[key]), 0);
   for (const key of pool) if ((at -= weightOf(stats[key])) < 0) return key;

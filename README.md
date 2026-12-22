@@ -8,7 +8,7 @@ A web page for practising blackjack basic strategy.
 - **Show strategy chart** lists the best move for every hand, drawn from the same calculations. Hands played with it open don't count either.
 - **Show payouts** puts each move's average result on its button once you choose. On by default.
 - After each choice the best move turns green, and yours turns red if it was wrong. That stays up until you press Continue or Next hand (or Space).
-- **Reset stats** zeroes the numbers beside it for the current mode. **Reset weak spots** clears only the saved misses.
+- **Reset stats** zeroes the numbers beside it for the current mode and deals a new hand. **Reset weak spots** clears only the saved misses.
 - Each mode keeps its hand when you switch, and the Random hand survives a reload.
 - **Weak spots** lists hands you missed at least twice in your last 5 tries at them.
 - The score counts whole hands: a hand is right only if every decision in it was.

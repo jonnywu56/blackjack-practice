@@ -99,6 +99,9 @@ th { font-weight: 600; padding: 0; }
 th:first-child { width: 42px; text-align: left; white-space: nowrap; }
 td { text-align: center; padding: 0; height: 26px; border-radius: 4px; font-weight: 700; }
 td.here { outline: 3px solid var(--ink); }
+h3 { font-size: 16px; margin: 16px 0 4px; }
+#chart-insurance { margin: 0; padding: 8px 10px; border-radius: 8px; background: light-dark(#e4e5ea, #3a3a40); font-size: 15px; }
+#chart-insurance.here { outline: 3px solid var(--ink); }
 .key { margin: 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .key b { display: inline-block; width: 24px; text-align: center; border-radius: 4px; }
 .note { margin: 4px 0 14px; font-size: 14px; color: var(--soft); }
