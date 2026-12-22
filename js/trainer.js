@@ -4,7 +4,7 @@
 // against an ace, p8-9 is a pair of eights. An "m" (h16m-10) marks the same
 // hand when the chart's move is no longer allowed, such as 16 after hitting.
 import { values, bestOf, handOf } from './engine.js';
-import { valueOf } from './game.js';
+import { Round, valueOf } from './game.js';
 
 const RECENT = 5;   // tries remembered per spot, so this many right in a row clears it
 const STRUGGLE = 2; // misses among those before a spot counts as weak
@@ -92,7 +92,7 @@ export function record(entry, right, t = Date.now()) {
 // Counts whole hands: one is right only if every decision in it was. Hands
 // with no decision, or played with the hint showing, are left out.
 export class Tally {
-  constructor() { this.hands = 0; this.right = 0; this.start(); }
+  constructor({ hands = 0, right = 0 } = {}) { this.hands = hands; this.right = right; this.start(); }
   start() { this.decisions = 0; this.missed = false; this.hinted = false; }
   decide(right, hinted) {
     this.decisions++;
@@ -121,6 +121,22 @@ export function weightOf(entry) {
   const misses = recentMisses(entry);
   if (misses) return 1 + 3 * misses;
   return entry?.n >= 3 ? 0.4 : 1;
+}
+
+// A real round that opens on a spot, past any dealer blackjack.
+export function drillRound(key, h17, rng = Math.random) {
+  for (;;) {
+    const round = new Round({ h17, rng, cards: dealSpot(key, rng) });
+    round.insure(false);
+    if (round.phase === 'play') return round;
+  }
+}
+
+// Finishes a round with the best move every time.
+export function playOut(round) {
+  while (round.phase === 'play') {
+    round.act(spotFor(round.hand.cards, round.up, round.legal(), round.h17).best);
+  }
 }
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];

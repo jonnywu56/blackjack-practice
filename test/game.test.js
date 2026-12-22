@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Round, scoreOf } from '../js/game.js';
-import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey } from '../js/trainer.js';
+import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey, drillRound, playOut } from '../js/trainer.js';
 import { merge, Store } from '../js/store.js';
 
 function seeded(a) {
@@ -79,6 +79,28 @@ test('every challenge spot deals the hand it names', () => {
     const spot = spotFor(player, up, late ? 'HS' : 'HSDR' + (kind === 'p' ? 'P' : ''), true);
     assert.equal(spot.key, key); assert.equal(spot.best, bestFor(key, true));
     assert.ok(labelOf(key));
+  }
+});
+
+test('challenge hands play out to the payout shown', () => {
+  const rng = seeded(21);
+  for (const key of ['h16-10', 's18-3', 'p8-6', 'h11-1', 'h16m-10']) {
+    const N = 20000;
+    for (const move of drillRound(key, true, rng).legal()) {
+      let net = 0, sq = 0, ev;
+      for (let i = 0; i < N; i++) {
+        const r = drillRound(key, true, rng);
+        const spot = spotFor(r.hand.cards, r.up, r.legal(), true);
+        assert.equal(spot.key, key);
+        ev = spot.ev[move];
+        r.act(move);
+        playOut(r);
+        assert.equal(r.phase, 'done');
+        net += r.net; sq += r.net ** 2;
+      }
+      const mean = net / N, se = Math.sqrt((sq / N - mean ** 2) / N);
+      assert.ok(Math.abs(mean - ev) <= 4 * se + 0.005, `${key} ${move}: ${mean} vs ${ev}`);
+    }
   }
 });
 
