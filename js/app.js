@@ -304,7 +304,7 @@ function renderTally() {
     ? [`Streak ${streak}`, `Best ${settings.bestStreak}`]
     : [`${units(settings.bank)} unit${Math.abs(settings.bank) === 1 ? '' : 's'}`];
   const { hands, right } = tallies[settings.mode];
-  if (hands) parts.push(`${right} of ${hands} hand${hands === 1 ? '' : 's'} played right`);
+  if (hands) parts.push(`${right} of ${hands} right`);
   $('tally').textContent = parts.join(' · ');
 }
 
@@ -361,24 +361,28 @@ $('insurance').addEventListener('click', (e) => {
 document.querySelector('.table').addEventListener('click', () => pause?.resume()); // skip the wait
 $('next').addEventListener('click', deal);
 
-let resetTimer;
-$('reset').addEventListener('click', (e) => {
-  const button = e.target;
-  if (!resetTimer) {
-    button.textContent = 'Tap again to erase';
-    resetTimer = setTimeout(() => { resetTimer = null; button.textContent = 'Reset stats'; }, 4000);
-    return;
-  }
-  clearTimeout(resetTimer);
-  resetTimer = null;
-  button.textContent = 'Reset stats';
-  for (const mode in tallies) tallies[mode] = new Tally();
-  Object.assign(settings, { bank: 0, bestStreak: 0 });
-  streak = 0;
+// Erasing takes a second tap within a few seconds.
+function confirmTwice(id, erase) {
+  const button = $(id);
+  const label = button.textContent;
+  let timer;
+  const calm = () => { clearTimeout(timer); timer = null; button.textContent = label; };
+  button.addEventListener('click', () => {
+    if (timer) { calm(); erase(); return; }
+    button.textContent = 'Tap again';
+    timer = setTimeout(calm, 4000);
+  });
+}
+
+// Clears the numbers beside the button: units and score, or streaks and score.
+// The hand in play carries on.
+confirmTwice('reset-stats', () => {
+  Object.assign(tallies[settings.mode], { hands: 0, right: 0 });
+  if (isDrill()) { streak = 0; settings.bestStreak = 0; } else settings.bank = 0;
   saveSettings(settings);
-  store.reset();
   renderTally();
 });
+confirmTwice('reset-weak', () => store.reset());
 
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
