@@ -18,7 +18,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 Figt
 h1, h2 { font-family: Bevan, Georgia, serif; font-weight: 400; line-height: 1.1; margin: 0; }
 h1 { font-size: 24px; }
 h2 { font-size: 20px; margin-bottom: 10px; }
-button { font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; border: 0; border-radius: 10px; }
+button { font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; min-height: 44px; border: 0; border-radius: 10px; }
 :focus-visible { outline: 3px solid var(--chip); outline-offset: 2px; }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 100vh; }

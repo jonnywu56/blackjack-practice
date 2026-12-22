@@ -6,7 +6,8 @@
 import { values, bestOf, handOf } from './engine.js';
 import { valueOf } from './game.js';
 
-const RECENT = 5; // a spot stops being weak after this many right in a row
+const RECENT = 5;   // tries remembered per spot, so this many right in a row clears it
+const STRUGGLE = 2; // misses among those before a spot counts as weak
 
 export function readSpot(key) {
   const [, kind, n, late, up] = key.match(/^([hsp])(\d+)(m?)-(\d+)$/);
@@ -60,11 +61,31 @@ export function record(entry, right, t = Date.now()) {
   return { n: n + 1, miss: miss + (right ? 0 : 1), recent: (recent + (right ? 1 : 0)).slice(-RECENT), t };
 }
 
+// Counts whole hands: one is right only if every decision in it was. Hands
+// with no decision, or played with the hint showing, are left out.
+export class Tally {
+  constructor() { this.hands = 0; this.right = 0; this.start(); }
+  start() { this.decisions = 0; this.missed = false; this.hinted = false; }
+  decide(right, hinted) {
+    this.decisions++;
+    if (!right) this.missed = true;
+    if (hinted) this.hinted = true;
+  }
+  finish() {
+    if (this.decisions && !this.hinted) {
+      this.hands++;
+      if (!this.missed) this.right++;
+    }
+    this.start();
+  }
+}
+
 const recentMisses = (entry) => [...(entry?.recent ?? '')].filter((c) => c === '0').length;
 
-export function weakSpots(stats) {
+// Spots missed at least `misses` times lately, worst first.
+export function weakSpots(stats, misses = STRUGGLE) {
   return Object.entries(stats)
-    .filter(([key, e]) => key !== 'insurance' && recentMisses(e))
+    .filter(([key, e]) => key !== 'insurance' && recentMisses(e) >= misses)
     .sort(([, a], [, b]) => recentMisses(b) - recentMisses(a) || b.miss / b.n - a.miss / a.n || b.t - a.t);
 }
 
@@ -105,10 +126,10 @@ export function dealSpot(key, rng = Math.random) {
   return { player, up: card(up) };
 }
 
-// Tricky spots plus anything missed anywhere, leaning towards recent misses.
+// Tricky spots plus anything missed even once, leaning towards recent misses.
 export function nextSpot(stats, avoid = [], rng = Math.random) {
-  const weak = weakSpots(stats).map(([key]) => key).filter((key) => dealSpot(key));
-  const pool = [...new Set([...TRICKY, ...weak])].filter((key) => !avoid.includes(key));
+  const missed = weakSpots(stats, 1).map(([key]) => key).filter((key) => dealSpot(key));
+  const pool = [...new Set([...TRICKY, ...missed])].filter((key) => !avoid.includes(key));
   let at = rng() * pool.reduce((sum, key) => sum + weightOf(stats[key]), 0);
   for (const key of pool) if ((at -= weightOf(stats[key])) < 0) return key;
   return pool[pool.length - 1];

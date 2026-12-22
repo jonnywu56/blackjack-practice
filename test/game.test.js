@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Round, scoreOf } from '../js/game.js';
-import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf } from '../js/trainer.js';
+import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally } from '../js/trainer.js';
 import { merge, Store } from '../js/store.js';
 
 function seeded(a) {
@@ -85,7 +85,9 @@ test('every challenge spot deals the hand it names', () => {
 test('missed spots come up more, then fade once fixed', () => {
   let e = record(undefined, false);
   assert.ok(weightOf(e) > weightOf(undefined));
-  assert.equal(weakSpots({ 'h16-10': e, insurance: e }).length, 1);
+  assert.equal(weakSpots({ 'h16-10': e }).length, 0, 'one miss is not a weak spot yet');
+  const twice = record(e, false);
+  assert.equal(weakSpots({ 'h16-10': twice, insurance: twice }).length, 1);
   const stats = { 'h12-3': e };
   const rng = seeded(3);
   let seen = 0;
@@ -94,6 +96,52 @@ test('missed spots come up more, then fade once fixed', () => {
   for (let i = 0; i < 5; i++) e = record(e, true);
   assert.equal(weakSpots({ 'h12-3': e }).length, 0);
   assert.ok(weightOf(e) < 1); assert.equal(e.miss, 1); assert.equal(e.n, 6);
+});
+
+test('the score counts hands, not decisions', () => {
+  const t = new Tally();
+  t.decide(false); t.decide(true); // hit 16 against 10, then stay on 19
+  assert.deepEqual([t.right, t.hands], [0, 0], 'nothing until the hand ends');
+  t.finish(); assert.deepEqual([t.right, t.hands], [0, 1]);
+  t.decide(true); t.decide(true); t.finish(); assert.deepEqual([t.right, t.hands], [1, 2]);
+  t.finish(); // dealt a blackjack: nothing to decide
+  t.decide(true); t.decide(true, true); t.finish(); // hint turned on midway
+  t.decide(false); t.start(); // left the hand for another mode
+  assert.deepEqual([t.right, t.hands], [1, 2]);
+});
+
+test('grading agrees with the weak spots list on every hand that can come up', () => {
+  const rng = seeded(11);
+  for (const h17 of [true, false]) for (let i = 0; i < 20000; i++) {
+    const r = new Round({ h17, rng });
+    r.insure(false);
+    while (r.phase === 'play') {
+      const moves = r.legal();
+      const spot = spotFor(r.hand.cards, r.up, moves, h17);
+      assert.equal(bestFor(spot.key, h17), spot.best, spot.key);
+      r.act(moves.includes('P') ? 'P' : moves[Math.floor(rng() * moves.length)]);
+    }
+  }
+});
+
+test('a failed save is kept and sent later', async () => {
+  const saved = {};
+  let fail = false, next;
+  globalThis.claude = { use: async (n) => (n === 'user' ? { id: async () => 'me' } : {
+    collection: () => ({
+      onSnapshot: (f) => { next = f; },
+      doc: (id) => ({ set: async (d) => { if (fail) throw { code: 'unavailable' }; saved[id] = d; } }),
+    }),
+  }) };
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+  const deliver = () => next({ metadata: { fromCache: false }, docs: Object.entries(saved).map(([id, d]) => ({ id, data: () => d })) });
+  const s = new Store(() => {});
+  await s.connect(); deliver();
+  fail = true; s.answer('h12-3', false); await wait();
+  assert.equal(s.synced, false);
+  s.answer('h12-3', true); fail = false; deliver(); await wait();
+  assert.deepEqual([saved['h12-3'].n, saved['h12-3'].recent], [2, '01']);
+  delete globalThis.claude;
 });
 
 test('stats from two devices merge, and a reset sticks', () => {

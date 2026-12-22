@@ -6,7 +6,8 @@ A web page for practising blackjack basic strategy.
 - **Challenge** drills rare and commonly missed hands, one decision each. Hands you have recently missed come up more often.
 - **Show optimal strategy** marks the best move before you act. Those hands don't count towards your stats.
 - **Show payouts** lists what each move wins or loses on average.
-- **Weak spots** lists hands you missed in your last 5 tries at them.
+- **Weak spots** lists hands you missed at least twice in your last 5 tries at them.
+- The score counts whole hands: a hand is right only if every decision in it was.
 
 ## Rules
 

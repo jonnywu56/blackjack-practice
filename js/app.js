@@ -1,11 +1,11 @@
 import { MOVES, INSURANCE_EV } from './engine.js';
 import { Round, scoreOf, valueOf } from './game.js';
-import { spotFor, bestFor, labelOf, dealSpot, nextSpot, readSpot, weakSpots } from './trainer.js';
+import { spotFor, bestFor, labelOf, dealSpot, nextSpot, readSpot, weakSpots, Tally } from './trainer.js';
 import { Store, loadSettings, saveSettings } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const settings = loadSettings({
-  mode: 'random', hint: false, payouts: false, h17: true, bank: 0, hands: 0, bestStreak: 0,
+  mode: 'random', hint: false, payouts: false, h17: true, bank: 0, bestStreak: 0,
 });
 const store = new Store(() => renderWeak());
 
@@ -14,7 +14,7 @@ let drill;          // challenge mode: { key, player, up, legal, answered }
 let last = null;    // the decision just graded
 let recentKeys = []; // challenge spots not to repeat yet
 let streak = 0;
-const session = { right: 0, tries: 0 };
+const tallies = { random: new Tally(), challenge: new Tally() }; // since the page opened
 
 const isDrill = () => settings.mode === 'challenge';
 const signed = (n, digits = 2) => {
@@ -34,6 +34,7 @@ function el(tag, className, text) {
 
 function deal() {
   last = null;
+  tallies[settings.mode].start();
   if (isDrill()) {
     const key = nextSpot(store.stats, recentKeys);
     recentKeys = [...recentKeys, key].slice(-6);
@@ -47,8 +48,8 @@ function deal() {
 }
 
 function bankRound() {
+  tallies.random.finish();
   settings.bank += round.net;
-  settings.hands++;
   saveSettings(settings);
 }
 
@@ -64,9 +65,8 @@ function currentSpot() {
 
 function grade(key, right, details) {
   last = { key, right, counted: !settings.hint, ...details };
+  tallies[settings.mode].decide(right, settings.hint);
   if (!last.counted) return;
-  session.tries++;
-  if (right) session.right++;
   if (isDrill()) {
     streak = right ? streak + 1 : 0;
     settings.bestStreak = Math.max(settings.bestStreak, streak);
@@ -79,7 +79,10 @@ function act(move) {
   if (!legal().includes(move)) return;
   const spot = currentSpot();
   grade(spot.key, move === spot.best, { ...spot, move });
-  if (isDrill()) drill.answered = true;
+  if (isDrill()) {
+    drill.answered = true;
+    tallies.challenge.finish();
+  }
   else {
     round.act(move);
     if (round.phase === 'done') bankRound();
@@ -158,8 +161,16 @@ function renderTable() {
   });
 }
 
+// The rows of buttons share one place, so ignore a tap that lands just after
+// they swap: it was meant for the button that used to be there.
+let row, swappedAt = 0;
+$('actions').addEventListener('click', (e) => {
+  if (e.detail > 0 && performance.now() - swappedAt < 350) e.stopPropagation();
+}, true);
+
 function renderActions(spot) {
   const now = phase();
+  if (row !== now) [row, swappedAt] = [now, performance.now()];
   const hadFocus = $('actions').contains(document.activeElement);
   $('moves').hidden = now !== 'play';
   $('insurance').hidden = now !== 'insurance';
@@ -219,8 +230,9 @@ function renderFeedback(spot) {
 function renderTally() {
   const parts = isDrill()
     ? [`Streak ${streak}`, `Best ${settings.bestStreak}`]
-    : [`${units(settings.bank)} units`, `${settings.hands} hand${settings.hands === 1 ? '' : 's'}`];
-  if (session.tries) parts.push(`${session.right} of ${session.tries} right this session`);
+    : [`${units(settings.bank)} unit${Math.abs(settings.bank) === 1 ? '' : 's'}`];
+  const { hands, right } = tallies[settings.mode];
+  if (hands) parts.push(`${right} of ${hands} hand${hands === 1 ? '' : 's'} played right`);
   $('tally').textContent = parts.join(' · ');
 }
 
@@ -233,7 +245,7 @@ function renderWeak() {
       el('small', '', `${e.n - e.miss} of ${e.n} right`));
     return row;
   }));
-  if (!list.length) box.append(el('p', '', 'None right now. Hands you get wrong land here, and Challenge deals them more often.'));
+  if (!list.length) box.append(el('p', '', 'None right now. A hand you miss twice shows up here until you get it right a few times in a row.'));
   if (list.length > 8) box.append(el('p', '', `And ${list.length - 8} more.`));
   const ins = store.stats.insurance;
   if (ins?.miss) box.append(el('p', '', `Insurance: declined ${ins.n - ins.miss} of ${ins.n} times.`));
@@ -287,8 +299,8 @@ $('reset').addEventListener('click', (e) => {
   clearTimeout(resetTimer);
   resetTimer = null;
   button.textContent = 'Reset stats';
-  Object.assign(session, { right: 0, tries: 0 });
-  Object.assign(settings, { bank: 0, hands: 0, bestStreak: 0 });
+  for (const mode in tallies) tallies[mode] = new Tally();
+  Object.assign(settings, { bank: 0, bestStreak: 0 });
   streak = 0;
   saveSettings(settings);
   store.reset();
