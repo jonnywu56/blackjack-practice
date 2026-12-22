@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Round, scoreOf } from '../js/game.js';
-import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey, drillRound, playOut } from '../js/trainer.js';
+import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, missedSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey, drillRound, playOut } from '../js/trainer.js';
 import { merge, Store } from '../js/store.js';
 
 function seeded(a) {
@@ -111,6 +111,8 @@ test('missed spots come up more, then fade once fixed', () => {
   const twice = record(e, false);
   assert.equal(weakSpots({ 'h16-10': twice, insurance: twice }).length, 2);
   assert.equal(weakSpots({ insurance: e }).length, 0);
+  const { weak, once } = missedSpots({ 'h12-3': e, 'h16-10': twice, 'h9-2': { n: 1, miss: 0, recent: '1', t: 1 } });
+  assert.deepEqual([weak, once].map((l) => l.map(([key]) => key)), [['h16-10'], ['h12-3']]);
   for (let i = 0; i < 500; i++) assert.notEqual(nextSpot({ insurance: twice }), 'insurance');
   const stats = { 'h12-3': e };
   const rng = seeded(3);

@@ -120,6 +120,12 @@ export function weakSpots(stats, misses = STRUGGLE) {
     .sort(([, a], [, b]) => recentMisses(b) - recentMisses(a) || b.miss / b.n - a.miss / a.n || b.t - a.t);
 }
 
+// The weak spots, and separately the spots with a single recent miss.
+export function missedSpots(stats) {
+  const weak = weakSpots(stats);
+  return { weak, once: weakSpots(stats, 1).slice(weak.length) };
+}
+
 export function weightOf(entry) {
   const misses = recentMisses(entry);
   if (misses) return 1 + 3 * misses;

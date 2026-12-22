@@ -10,7 +10,7 @@ A web page for practising blackjack basic strategy.
 - After each choice the best move turns green, and yours turns red if it was wrong. That stays up until you press Continue or Next hand (or Space).
 - **Reset stats** zeroes the numbers beside it for the current mode and deals a new hand. **Reset weak spots** clears only the saved misses.
 - Each mode keeps its hand when you switch, and hands and scores survive a reload.
-- **Weak spots** lists hands you missed at least twice in your last 5 tries at them.
+- **Weak spots** lists hands you missed at least twice in your last 5 tries at them. Hands with one miss in those tries are listed under **Missed once lately**.
 - The score counts whole hands: a hand is right only if every decision in it was.
 
 ## Rules

@@ -1,6 +1,6 @@
 import { MOVES, INSURANCE_EV } from './engine.js';
 import { Round, scoreOf } from './game.js';
-import { spotFor, bestFor, labelOf, nextSpot, drillRound, playOut, weakSpots, Tally, chart, chartKey, DEALER, upName } from './trainer.js';
+import { spotFor, bestFor, labelOf, nextSpot, drillRound, playOut, missedSpots, Tally, chart, chartKey, DEALER, upName } from './trainer.js';
 import { Store, loadSettings, saveSettings, loadHand, saveHand } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -306,18 +306,23 @@ function renderTally() {
   $('tally').textContent = `${units(bank)} unit${Math.abs(bank) === 1 ? '' : 's'} · ${right} of ${hands} right`;
 }
 
-function renderWeak() {
-  const list = weakSpots(store.stats);
-  const box = $('weak');
-  box.replaceChildren(...list.slice(0, 8).map(([key, e]) => {
+function spotRows(list) {
+  const rows = list.slice(0, 8).map(([key, e]) => {
     const row = el('div', 'weak');
     const [label, best] = key === 'insurance' ? ['Insurance', 'Decline'] : [labelOf(key), MOVES[bestFor(key, settings.h17)]];
     row.append(el('b', '', label), el('b', '', best),
       el('small', '', `${e.n - e.miss} of ${e.n} right`));
     return row;
-  }));
-  if (!list.length) box.append(el('p', '', 'None right now. A hand you miss twice shows up here until you get it right a few times in a row.'));
-  if (list.length > 8) box.append(el('p', '', `And ${list.length - 8} more.`));
+  });
+  if (list.length > 8) rows.push(el('p', '', `And ${list.length - 8} more.`));
+  return rows;
+}
+
+function renderWeak() {
+  const { weak, once } = missedSpots(store.stats);
+  $('weak').replaceChildren(...spotRows(weak));
+  if (!weak.length) $('weak').append(el('p', '', 'None right now. A hand you miss twice shows up here until you get it right a few times in a row.'));
+  if (once.length) $('weak').append(el('h3', '', 'Missed once lately'), ...spotRows(once));
   $('saved').textContent = store.synced ? 'Synced across your devices' : 'Saved in this browser';
 }
 
