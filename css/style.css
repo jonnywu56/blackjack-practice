@@ -125,9 +125,14 @@ summary h2 { margin: 0; }
 .weak { padding: 9px 0; border-bottom: 1px solid var(--line); }
 .weak p { margin: 0; }
 .weak p b { color: var(--right); }
-#help-section p, dl { margin: 0 0 10px; }
+#help-section p { margin: 0 0 10px; }
+#help-section h3 { font: 17px/1.2 Bevan, Georgia, serif; margin: 20px 0 6px; }
+/* The moves sit in their own box, name beside description. */
+dl { margin: 0; padding: 2px 12px; border-radius: 10px; background: light-dark(#f0f1f5, #232327); }
+dl div { display: grid; grid-template-columns: 82px 1fr; gap: 10px; padding: 9px 0; }
+dl div + div { border-top: 1px solid var(--line); }
 dt { font-weight: 700; }
-dd { margin: 0 0 8px; }
+dd { margin: 0; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; color: var(--soft); margin: 10px 0 0; }
 .foot button { background: none; color: var(--ink); border: 1px solid var(--line); padding: 0 14px; font-size: 14px; }
 
