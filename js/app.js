@@ -1,26 +1,31 @@
 import { MOVES, INSURANCE_EV } from './engine.js';
-import { Round, scoreOf, valueOf } from './game.js';
-import { spotFor, bestFor, labelOf, dealSpot, nextSpot, readSpot, weakSpots, Tally, chart, chartKey, DEALER, upName } from './trainer.js';
+import { Round, scoreOf } from './game.js';
+import { spotFor, bestFor, labelOf, nextSpot, drillRound, playOut, weakSpots, Tally, chart, chartKey, DEALER, upName } from './trainer.js';
 import { Store, loadSettings, saveSettings, loadHand, saveHand } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const settings = loadSettings({
-  mode: 'random', hint: false, chart: false, payouts: true, h17: true, bank: 0, bestStreak: 0, version: 1,
+  mode: 'random', hint: false, options: false, chart: false, weak: true, payouts: true, h17: true, version: 1,
+  scores: { random: { bank: 0, hands: 0, right: 0 }, challenge: { bank: 0, hands: 0, right: 0 } },
 });
-if (settings.version < 2) { // payouts used to be off unless turned on
-  settings.payouts = true;
-  settings.version = 2;
+if (settings.version < 2) settings.payouts = true; // used to be off unless turned on
+if (settings.version < 3) { // units used to be kept for Random only
+  settings.scores.random.bank = settings.bank ?? 0;
+  delete settings.bank;
+  delete settings.bestStreak;
 }
+settings.version = 3;
 const store = new Store(() => renderWeak());
 
-let round;          // random mode: the Round being played
-let drill;          // challenge mode: { player, up, legal, h17, answered }
-let last = null;    // the decision just graded: { key, move, best, ev, right, counted }
-const lasts = { random: null, challenge: null }; // the same, for the mode you left
-let waiting = false; // random mode: the answer is up and the hand isn't over
+// Each mode has its own table, so switching can't be used to get a new hand.
+// round: the Round being played. last: the decision just graded, as
+// { key, move, best, ev, right, counted, peeked }. waiting: the answer is up and
+// the hand isn't over. peeked: what gave this decision away, if anything did.
+// tally: hands played right.
+const newTable = (mode) => ({ round: null, last: null, waiting: false, peeked: '', tally: new Tally(settings.scores[mode]) });
+const tables = { random: newTable('random'), challenge: newTable('challenge') };
+const table = () => tables[settings.mode];
 let recentKeys = []; // challenge spots not to repeat yet
-let streak = 0;
-const tallies = { random: new Tally(), challenge: new Tally() }; // since the page opened
 
 const isDrill = () => settings.mode === 'challenge';
 const signed = (n, digits = 2) => {
@@ -39,67 +44,68 @@ function el(tag, className, text) {
 // ---- Play ----
 
 function deal() {
-  last = null;
-  tallies[settings.mode].start();
+  const t = table();
+  t.last = null;
+  t.waiting = false;
+  t.peeked = '';
+  t.tally.start();
   if (isDrill()) {
     const key = nextSpot(store.stats, recentKeys);
     recentKeys = [...recentKeys, key].slice(-6);
-    const { late, kind } = readSpot(key);
-    drill = { ...dealSpot(key), legal: late ? 'HS' : `HSDR${kind === 'p' ? 'P' : ''}`, h17: settings.h17, answered: false };
+    t.round = drillRound(key, settings.h17);
   } else {
-    round = new Round({ h17: settings.h17 });
-    waiting = false;
-    if (round.phase === 'done') bankRound();
+    t.round = new Round({ h17: settings.h17 });
+    if (t.round.phase === 'done') bankRound();
   }
   render();
 }
 
 function bankRound() {
-  tallies.random.finish();
-  settings.bank += round.net;
+  const { tally, round } = table();
+  const score = settings.scores[settings.mode];
+  tally.finish();
+  score.bank += round.net;
+  score.hands = tally.hands;
+  score.right = tally.right;
   saveSettings(settings);
 }
 
-const phase = () => (isDrill() ? (drill.answered ? 'done' : 'play') : waiting ? 'answer' : round.phase);
-const legal = () => (phase() !== 'play' ? '' : isDrill() ? drill.legal : round.legal());
-
-// The soft 17 rule for the hand in play. Changing it applies from the next one.
-const rule = () => (isDrill() ? drill : round).h17;
+const phase = () => (table().waiting ? 'answer' : table().round.phase);
+const legal = () => (phase() === 'play' ? table().round.legal() : '');
 
 function currentSpot() {
   if (phase() !== 'play') return null;
-  return isDrill()
-    ? spotFor(drill.player, valueOf(drill.up), drill.legal, rule())
-    : spotFor(round.hand.cards, round.up, round.legal(), rule());
+  const { round } = table();
+  return spotFor(round.hand.cards, round.up, round.legal(), round.h17);
 }
 
 function grade(key, move, { ev, best }) {
   const right = move === best;
-  last = { key, move, ev, best, right, counted: !settings.hint && !settings.chart };
-  tallies[settings.mode].decide(right, !last.counted);
-  if (!last.counted) return;
-  if (isDrill()) {
-    streak = right ? streak + 1 : 0;
-    settings.bestStreak = Math.max(settings.bestStreak, streak);
-    saveSettings(settings);
-  }
-  store.answer(key, right);
+  const { peeked } = table();
+  const counted = !peeked;
+  table().last = { key, move, ev, best, right, counted, peeked };
+  table().tally.decide(right, !counted);
+  if (counted) store.answer(key, right);
 }
 
 // Plays at once. If the hand goes on, the answer stays up until Continue.
+// Challenge asks for one decision, then finishes the hand with the best plays.
 function playMove(move) {
-  if (move === 'Y' || move === 'N') round.insure(move === 'Y');
-  else round.act(move);
-  waiting = round.phase !== 'done';
-  if (!waiting) bankRound();
+  const t = table();
+  if (move === 'Y' || move === 'N') t.round.insure(move === 'Y');
+  else t.round.act(move);
+  if (isDrill()) playOut(t.round);
+  t.waiting = t.round.phase !== 'done';
+  if (!t.waiting) bankRound();
 }
 
 // The one button for moving on: to your next decision, or the next hand.
 function carryOn() {
   if (phase() === 'done') deal();
   else if (phase() === 'answer') {
-    waiting = false;
-    last = null;
+    table().waiting = false;
+    table().last = null;
+    table().peeked = '';
     render();
   }
 }
@@ -108,10 +114,7 @@ function act(move) {
   if (!legal().includes(move)) return;
   const spot = currentSpot();
   grade(spot.key, move, spot);
-  if (isDrill()) {
-    drill.answered = true;
-    tallies.challenge.finish();
-  } else playMove(move);
+  playMove(move);
   render();
 }
 
@@ -125,34 +128,34 @@ function insure(move) {
   render();
 }
 
-// Each mode keeps its own hand, so switching can't be used to get a new one.
 function switchMode(mode) {
   if (settings.mode === mode) return;
-  lasts[settings.mode] = last;
   settings.mode = mode;
   saveSettings(settings);
-  last = lasts[mode];
-  if (isDrill() ? drill : round) render();
+  if (table().round) render();
   else deal();
 }
 
-function keepHand() {
-  if (!round) return;
-  const { decisions, missed, hinted } = tallies.random;
-  saveHand({
-    round: round.save(), last: isDrill() ? lasts.random : last, waiting, tally: { decisions, missed, hinted },
-  });
+function keepHands() {
+  const saved = {};
+  for (const mode in tables) {
+    const { round, last, waiting, peeked, tally: { decisions, missed, hinted } } = tables[mode];
+    if (round) saved[mode] = { round: round.save(), last, waiting, peeked, tally: { decisions, missed, hinted } };
+  }
+  saveHand(saved);
 }
 
-function restoreHand() {
-  try {
-    const saved = loadHand();
-    if (!saved) return;
-    round = Round.restore(saved.round);
-    lasts.random = saved.last;
-    Object.assign(tallies.random, saved.tally);
-    waiting = !!saved.waiting && !!saved.last;
-  } catch { round = undefined; lasts.random = null; waiting = false; }
+function restoreHands() {
+  const saved = loadHand();
+  for (const mode in tables) {
+    const hand = mode === 'random' && saved?.round ? saved : saved?.[mode]; // older saves held Random only
+    if (!hand) continue;
+    try {
+      const round = Round.restore(hand.round);
+      Object.assign(tables[mode], { round, last: hand.last, waiting: !!hand.waiting && !!hand.last, peeked: hand.peeked ?? '' });
+      Object.assign(tables[mode].tally, hand.tally);
+    } catch { tables[mode] = newTable(mode); }
+  }
 }
 
 // ---- Draw ----
@@ -192,13 +195,14 @@ function totalText(cards) {
 }
 
 function renderTable() {
-  const done = !isDrill() && round.phase === 'done';
-  const dealer = isDrill() ? [drill.up, null] : done ? round.dealer : [round.dealer[0], null];
+  const { round } = table();
+  const done = round.phase === 'done';
+  const dealer = done ? round.dealer : [round.dealer[0], null];
   setCards($('dealer'), dealer);
   $('dealer-total').textContent = `Dealer ${done ? totalText(dealer) : `shows ${RANKS[dealer[0].rank]}`}`;
-  $('rule').textContent = `Dealer ${rule() ? 'hits' : 'stands on'} soft 17. Insurance pays 2 to 1.`;
+  $('rule').textContent = `Dealer ${round.h17 ? 'hits' : 'stands on'} soft 17. Insurance pays 2 to 1.`;
 
-  const hands = isDrill() ? [{ cards: drill.player, bet: 1 }] : round.hands;
+  const { hands } = round;
   const box = $('hands');
   box.classList.toggle('many', hands.length > 1);
   while (box.children.length > hands.length) box.lastChild.remove();
@@ -209,7 +213,7 @@ function renderTable() {
       node.append(el('div', 'cards'), el('p', 'total'));
       box.append(node);
     }
-    node.classList.toggle('active', !isDrill() && round.phase === 'play' && i === round.active);
+    node.classList.toggle('active', round.phase === 'play' && i === round.active);
     setCards(node.children[0], hand.cards);
     let text = totalText(hand.cards);
     if (hand.bet === 2) text += ', doubled';
@@ -220,6 +224,7 @@ function renderTable() {
 
 // The answered decision stays on the buttons until you carry on.
 function renderActions(spot) {
+  const { last } = table();
   const now = phase();
   const answer = now === 'answer' || now === 'done' ? last : null;
   const insuring = now === 'insurance' || answer?.key === 'insurance';
@@ -255,23 +260,24 @@ function renderActions(spot) {
 const NAMES = { ...MOVES, Y: 'Insurance', N: 'No insurance' };
 
 function renderVerdict() {
+  const { last } = table();
   const box = $('verdict');
   $('print').hidden = !!last;
   box.className = last ? (last.right ? 'right' : 'wrong') : '';
   if (!last) { box.replaceChildren(); return; }
   const cost = last.ev[last.best] - last.ev[last.move];
   let text = last.key === 'insurance' ? '' : `${labelOf(last.key)}. `;
-  if (!last.right) text += `${NAMES[last.move]} costs ${cost < 0.005 ? 'less than 0.01' : cost.toFixed(2)} units more on average.`;
-  if (!last.counted) text += ` Not counted, ${settings.hint ? 'the hint was on' : 'the chart was open'}.`;
-  const title = last.right ? `Right: ${NAMES[last.move]}` : `Miss: ${NAMES[last.best]} was best`;
-  const next = [el('strong', '', title), el('p', '', text.trim())];
+  if (!last.right) text += `You chose ${NAMES[last.move].toLowerCase()}, which costs ${cost < 0.005 ? 'less than 0.01' : cost.toFixed(2)} units more on average.`;
+  if (!last.counted) text += ` Not counted${last.peeked ? `, ${last.peeked}` : ''}.`;
+  const title = el('strong', '', last.right ? 'Correct: ' : 'Right answer: ');
+  title.append(el('span', 'answer', NAMES[last.best]));
+  const next = [title, el('p', '', text.trim())];
   if (box.textContent !== next.map((n) => n.textContent).join('')) box.replaceChildren(...next);
 }
 
 let chartRule; // the rule the chart was last drawn for
 function renderChart() {
   const box = $('chart-table');
-  $('chart-section').hidden = !settings.chart;
   if (!settings.chart) return;
   if (chartRule !== settings.h17) {
     chartRule = settings.h17;
@@ -292,6 +298,7 @@ function renderChart() {
       return table;
     }));
   }
+  const { last } = table();
   // Point out the hand you just answered, never the one you're deciding.
   const spot = last && last.key !== 'insurance' ? chartKey(last.key) : '';
   $('chart-insurance').classList.toggle('here', last?.key === 'insurance');
@@ -299,40 +306,45 @@ function renderChart() {
 }
 
 function renderTally() {
-  const parts = isDrill()
-    ? [`Streak ${streak}`, `Best ${settings.bestStreak}`]
-    : [`${units(settings.bank)} unit${Math.abs(settings.bank) === 1 ? '' : 's'}`];
-  const { hands, right } = tallies[settings.mode];
-  if (hands) parts.push(`${right} of ${hands} right`);
-  $('tally').textContent = parts.join(' · ');
+  const { bank, hands, right } = settings.scores[settings.mode];
+  $('tally').textContent = `${units(bank)} unit${Math.abs(bank) === 1 ? '' : 's'} · ${right} of ${hands} right`;
 }
 
 function renderWeak() {
   const list = weakSpots(store.stats);
-  const box = $('weak');
-  box.replaceChildren(...list.slice(0, 8).map(([key, e]) => {
+  // Don't show the answer to the hand being decided.
+  const current = phase() === 'insurance' ? 'insurance' : currentSpot()?.key;
+  $('weak-count').textContent = list.length || '';
+  $('weak').replaceChildren(...list.map(([key, e]) => {
     const row = el('div', 'weak');
-    const [label, best] = key === 'insurance' ? ['Insurance', 'Decline'] : [labelOf(key), MOVES[bestFor(key, settings.h17)]];
-    row.append(el('b', '', label), el('b', '', best),
-      el('small', '', `${e.n - e.miss} of ${e.n} right`));
+    const [label, best] = key === 'insurance' ? ['Insurance', 'No insurance'] : [labelOf(key), MOVES[bestFor(key, settings.h17)]];
+    const answer = el('p', '', key === current ? 'On the table now' : 'Right answer: ');
+    if (key !== current) answer.append(el('b', '', best));
+    row.append(el('b', '', label), answer,
+      el('small', '', e.recent.endsWith('1') ? 'Right once. Once more clears it.' : 'Get it right twice in a row to clear it.'));
     return row;
   }));
-  if (!list.length) box.append(el('p', '', 'None right now. A hand you miss twice shows up here until you get it right a few times in a row.'));
-  if (list.length > 8) box.append(el('p', '', `And ${list.length - 8} more.`));
+  if (!list.length) $('weak').append(el('p', '', 'None right now. Miss a hand and it stays here until you get it right twice in a row.'));
   $('saved').textContent = store.synced ? 'Synced across your devices' : 'Saved in this browser';
 }
 
+const SWITCHES = ['hint', 'payouts', 'h17'];
+
 function render() {
   const spot = currentSpot();
+  const deciding = spot || phase() === 'insurance';
+  if (deciding && settings.hint) table().peeked = 'the hint was on';
+  else if (deciding && settings.chart) table().peeked = 'you had the chart open';
   $('mode-random').setAttribute('aria-pressed', !isDrill());
   $('mode-challenge').setAttribute('aria-pressed', isDrill());
-  for (const id of ['hint', 'chart', 'payouts', 'h17']) $(id).checked = settings[id];
+  for (const id of SWITCHES) $(id).checked = settings[id];
   renderTally();
   renderTable();
   renderActions(spot);
   renderVerdict();
   renderChart();
-  keepHand();
+  renderWeak();
+  keepHands();
 }
 
 // ---- Controls ----
@@ -340,13 +352,24 @@ function render() {
 for (const mode of ['random', 'challenge']) {
   $(`mode-${mode}`).addEventListener('click', () => switchMode(mode));
 }
-for (const id of ['hint', 'chart', 'payouts', 'h17']) {
+for (const id of SWITCHES) {
   $(id).addEventListener('change', (e) => {
     settings[id] = e.target.checked;
     saveSettings(settings);
-    if (id === 'h17') renderWeak();
     render();
   });
+}
+for (const id of ['options', 'weak', 'chart']) {
+  const box = $(`${id}-section`);
+  box.open = settings[id];
+  box.addEventListener('toggle', () => {
+    if (settings[id] === box.open) return;
+    settings[id] = box.open;
+    saveSettings(settings);
+    render();
+  });
+  // After a mouse click, let Space go back to dealing instead of toggling this.
+  box.querySelector('summary').addEventListener('click', (e) => { if (e.detail) e.currentTarget.blur(); });
 }
 $('moves').addEventListener('click', (e) => {
   const move = e.target.closest('button')?.dataset.move;
@@ -373,8 +396,8 @@ function confirmTwice(id, erase) {
 
 // A fresh start in this mode: zero the numbers beside the button and redeal.
 $('reset-stats').addEventListener('click', () => {
-  tallies[settings.mode] = new Tally();
-  if (isDrill()) { streak = 0; settings.bestStreak = 0; } else settings.bank = 0;
+  settings.scores[settings.mode] = { bank: 0, hands: 0, right: 0 };
+  tables[settings.mode] = newTable(settings.mode);
   saveSettings(settings);
   deal();
 });
@@ -384,14 +407,14 @@ document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const key = e.key.toUpperCase();
   if (e.key === ' ' || e.key === 'Enter') {
-    if (e.target.closest?.('button, input')) return;
+    if (e.target.closest?.('button, input, summary')) return;
     e.preventDefault();
     carryOn();
   } else if (phase() === 'insurance' && (key === 'Y' || key === 'N')) insure(key);
   else if (key in MOVES) act(key);
 });
 
-renderWeak();
-restoreHand();
-if (round && !isDrill()) { last = lasts.random; render(); } else deal();
+restoreHands();
+if (table().round) render();
+else deal();
 store.connect();

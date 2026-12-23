@@ -4,13 +4,15 @@
 // against an ace, p8-9 is a pair of eights. An "m" (h16m-10) marks the same
 // hand when the chart's move is no longer allowed, such as 16 after hitting.
 import { values, bestOf, handOf } from './engine.js';
-import { valueOf } from './game.js';
+import { Round, valueOf } from './game.js';
 
-const RECENT = 5;   // tries remembered per spot, so this many right in a row clears it
-const STRUGGLE = 2; // misses among those before a spot counts as weak
+const RECENT = 5; // tries remembered per spot
+
+const SPOT = /^([hsp])(\d+)(m?)-(\d+)$/;
+export const isSpot = (key) => key === 'insurance' || SPOT.test(key);
 
 export function readSpot(key) {
-  const [, kind, n, late, up] = key.match(/^([hsp])(\d+)(m?)-(\d+)$/);
+  const [, kind, n, late, up] = key.match(SPOT);
   const hand = kind === 'p'
     ? { ...handOf([+n, +n]), pair: +n }
     : { total: +n, soft: kind === 's', pair: 0 };
@@ -92,7 +94,7 @@ export function record(entry, right, t = Date.now()) {
 // Counts whole hands: one is right only if every decision in it was. Hands
 // with no decision, or played with the hint showing, are left out.
 export class Tally {
-  constructor() { this.hands = 0; this.right = 0; this.start(); }
+  constructor({ hands = 0, right = 0 } = {}) { this.hands = hands; this.right = right; this.start(); }
   start() { this.decisions = 0; this.missed = false; this.hinted = false; }
   decide(right, hinted) {
     this.decisions++;
@@ -110,17 +112,35 @@ export class Tally {
 
 const recentMisses = (entry) => [...(entry?.recent ?? '')].filter((c) => c === '0').length;
 
-// Spots missed at least `misses` times lately, worst first.
-export function weakSpots(stats, misses = STRUGGLE) {
+// Missed, and not yet right twice in a row since.
+const isWeak = (entry) => recentMisses(entry) > 0 && !entry.recent.endsWith('11');
+
+// Every weak spot, worst first.
+export function weakSpots(stats) {
   return Object.entries(stats)
-    .filter(([, e]) => recentMisses(e) >= misses)
+    .filter(([, e]) => isWeak(e))
     .sort(([, a], [, b]) => recentMisses(b) - recentMisses(a) || b.miss / b.n - a.miss / a.n || b.t - a.t);
 }
 
 export function weightOf(entry) {
-  const misses = recentMisses(entry);
-  if (misses) return 1 + 3 * misses;
+  if (isWeak(entry)) return 1 + 3 * recentMisses(entry);
   return entry?.n >= 3 ? 0.4 : 1;
+}
+
+// A real round that opens on a spot, past any dealer blackjack.
+export function drillRound(key, h17, rng = Math.random) {
+  for (;;) {
+    const round = new Round({ h17, rng, cards: dealSpot(key, rng) });
+    round.insure(false);
+    if (round.phase === 'play') return round;
+  }
+}
+
+// Finishes a round with the best move every time.
+export function playOut(round) {
+  while (round.phase === 'play') {
+    round.act(spotFor(round.hand.cards, round.up, round.legal(), round.h17).best);
+  }
 }
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -154,9 +174,9 @@ export function dealSpot(key, rng = Math.random) {
   return { player, up: card(up) };
 }
 
-// Tricky spots plus anything missed even once, leaning towards recent misses.
+// Tricky spots plus the weak ones, leaning towards the weak ones.
 export function nextSpot(stats, avoid = [], rng = Math.random) {
-  const missed = weakSpots(stats, 1).map(([key]) => key)
+  const missed = weakSpots(stats).map(([key]) => key)
     .filter((key) => key !== 'insurance' && dealSpot(key)); // Challenge has no insurance
   const pool = [...new Set([...TRICKY, ...missed])].filter((key) => !avoid.includes(key));
   let at = rng() * pool.reduce((sum, key) => sum + weightOf(stats[key]), 0);

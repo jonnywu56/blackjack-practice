@@ -1,7 +1,7 @@
 // Saves practice stats. This is the only file that knows where they live:
 // this browser always, and the Claude page's private database when there is
 // one, which is what syncs devices. On any other host it is localStorage only.
-import { record } from './trainer.js';
+import { record, isSpot } from './trainer.js';
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -17,11 +17,12 @@ export const saveSettings = (settings) => write('blackjack.settings', settings);
 export const loadHand = () => read('blackjack.hand', null);
 export const saveHand = (hand) => write('blackjack.hand', hand);
 
-// Newest copy of each spot wins; anything from before the last reset is dropped.
+// Newest copy of each spot wins; anything from before the last reset, or that
+// isn't a spot, is dropped.
 export function merge(a, b, resetAt = 0) {
   const out = {};
   for (const [key, entry] of [...Object.entries(a), ...Object.entries(b)]) {
-    if (entry.t > resetAt && !(out[key]?.t >= entry.t)) out[key] = entry;
+    if (isSpot(key) && entry?.t > resetAt && !(out[key]?.t >= entry.t)) out[key] = entry;
   }
   return out;
 }
@@ -29,7 +30,9 @@ export function merge(a, b, resetAt = 0) {
 export class Store {
   constructor(onChange) {
     this.onChange = onChange;
-    ({ stats: this.stats, resetAt: this.resetAt } = read('blackjack.stats', { stats: {}, resetAt: 0 }));
+    const { stats = {}, resetAt = 0 } = read('blackjack.stats', {});
+    this.resetAt = resetAt;
+    this.stats = merge(stats, {}, resetAt);
     this.synced = false;
     this.remote = null;   // database collection, once connected
     this.before = this.stats; // stats as loaded, until the first sync

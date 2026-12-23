@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Round, scoreOf } from '../js/game.js';
-import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey } from '../js/trainer.js';
+import { TRICKY, spotFor, bestFor, dealSpot, nextSpot, record, weakSpots, weightOf, readSpot, labelOf, Tally, chart, chartKey, drillRound, playOut } from '../js/trainer.js';
 import { merge, Store } from '../js/store.js';
 
 function seeded(a) {
@@ -82,13 +82,39 @@ test('every challenge spot deals the hand it names', () => {
   }
 });
 
+test('challenge hands play out to the payout shown', () => {
+  const rng = seeded(21);
+  for (const key of ['h16-10', 's18-3', 'p8-6', 'h11-1', 'h16m-10']) {
+    const N = 20000;
+    for (const move of drillRound(key, true, rng).legal()) {
+      let net = 0, sq = 0, ev;
+      for (let i = 0; i < N; i++) {
+        const r = drillRound(key, true, rng);
+        const spot = spotFor(r.hand.cards, r.up, r.legal(), true);
+        assert.equal(spot.key, key);
+        ev = spot.ev[move];
+        r.act(move);
+        playOut(r);
+        assert.equal(r.phase, 'done');
+        net += r.net; sq += r.net ** 2;
+      }
+      const mean = net / N, se = Math.sqrt((sq / N - mean ** 2) / N);
+      assert.ok(Math.abs(mean - ev) <= 4 * se + 0.005, `${key} ${move}: ${mean} vs ${ev}`);
+    }
+  }
+});
+
 test('missed spots come up more, then fade once fixed', () => {
   let e = record(undefined, false);
   assert.ok(weightOf(e) > weightOf(undefined));
-  assert.equal(weakSpots({ 'h16-10': e }).length, 0, 'one miss is not a weak spot yet');
+  const listed = (...answers) => weakSpots({ 'h16-10': answers.reduce((s, right) => record(s, right), undefined) }).length;
+  assert.equal(listed(true), 0);
+  assert.equal(listed(false), 1, 'one miss lists it');
+  assert.equal(listed(false, true), 1);
+  assert.equal(listed(false, true, true), 0, 'two right in a row clears it');
+  assert.equal(listed(false, true, false, true), 1, 'a miss in between starts again');
+  assert.equal(listed(false, true, true, false), 1);
   const twice = record(e, false);
-  assert.equal(weakSpots({ 'h16-10': twice, insurance: twice }).length, 2);
-  assert.equal(weakSpots({ insurance: e }).length, 0);
   for (let i = 0; i < 500; i++) assert.notEqual(nextSpot({ insurance: twice }), 'insurance');
   const stats = { 'h12-3': e };
   const rng = seeded(3);
@@ -184,10 +210,11 @@ test('a failed save is kept and sent later', async () => {
 });
 
 test('stats from two devices merge, and a reset sticks', () => {
-  const a = { x: { n: 3, t: 30 }, y: { n: 1, t: 5 } };
-  const b = { x: { n: 2, t: 20 }, z: { n: 1, t: 40 } };
+  const a = { 'h16-10': { n: 3, t: 30 }, 's18-9': { n: 1, t: 5 } };
+  const b = { 'h16-10': { n: 2, t: 20 }, insurance: { n: 1, t: 40 } };
   assert.deepEqual(merge(a, b), { ...b, ...a });
-  assert.deepEqual(merge(a, b, 25), { x: a.x, z: b.z });
+  assert.deepEqual(merge(a, b, 25), { 'h16-10': a['h16-10'], insurance: b.insurance });
+  assert.deepEqual(merge({ zzz: { n: 1, t: 50 }, 'h9-2': null }, {}), {}, 'damaged entries are dropped');
 });
 
 test('answers given before the first sync add to what is already saved', async () => {

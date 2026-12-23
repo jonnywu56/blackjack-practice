@@ -3,14 +3,15 @@
 A web page for practising blackjack basic strategy.
 
 - **Random** plays full hands from a freshly shuffled 6-deck shoe and checks every decision.
-- **Challenge** drills rare and commonly missed hands, one decision each. Hands you have recently missed come up more often.
+- **Challenge** drills rare and commonly missed hands, one decision each; the hand is then finished with the best plays, so it wins or loses units like any other. Your weak spots come up more often.
+- **Settings** is a dropdown holding the three switches: optimal strategy, payouts and the soft 17 rule.
 - **Show optimal strategy** marks the best move before you act. Those hands don't count towards your stats.
-- **Show strategy chart** lists the best move for every hand, drawn from the same calculations. Hands played with it open don't count either.
+- **Strategy chart** is a dropdown with the best move for every hand, drawn from the same calculations. Looking at it before you decide means that hand doesn't count either.
 - **Show payouts** puts each move's average result on its button once you choose. On by default.
 - After each choice the best move turns green, and yours turns red if it was wrong. That stays up until you press Continue or Next hand (or Space).
 - **Reset stats** zeroes the numbers beside it for the current mode and deals a new hand. **Reset weak spots** clears only the saved misses.
-- Each mode keeps its hand when you switch, and the Random hand survives a reload.
-- **Weak spots** lists hands you missed at least twice in your last 5 tries at them.
+- Each mode keeps its hand when you switch, and hands and scores survive a reload.
+- **Weak spots** is a dropdown listing every hand you've missed and its right answer. Get a hand right twice in a row to clear it.
 - The score counts whole hands: a hand is right only if every decision in it was.
 
 ## Rules
@@ -41,4 +42,4 @@ The best move comes from the calculated payouts, not a typed-in chart. The tests
 
 ## Hosting
 
-The page is published as a private Claude artifact, where stats sync between devices through its database. All of that is in `js/store.js`. On any other static host, such as GitHub Pages, the same files work unchanged and stats stay in each browser.
+GitHub Pages serves `main` at https://jonnywu56.github.io/blackjack-practice/, with stats kept in each browser. The same files also run as a Claude artifact, where stats sync between devices through its database. All of that is in `js/store.js`.
