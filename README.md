@@ -4,6 +4,7 @@ A web page for practising blackjack basic strategy.
 
 - **Random** plays full hands from a freshly shuffled 6-deck shoe and checks every decision.
 - **Challenge** drills rare and commonly missed hands, one decision each; the hand is then finished with the best plays, so it wins or loses units like any other. Your weak spots come up more often.
+- **Settings** is a dropdown holding the three switches: optimal strategy, payouts and the soft 17 rule.
 - **Show optimal strategy** marks the best move before you act. Those hands don't count towards your stats.
 - **Strategy chart** is a dropdown with the best move for every hand, drawn from the same calculations. Looking at it before you decide means that hand doesn't count either.
 - **Show payouts** puts each move's average result on its button once you choose. On by default.

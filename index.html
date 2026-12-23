@@ -55,11 +55,14 @@
   </section>
 
   <aside>
-    <section class="toggles" aria-label="Settings">
-      <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
-      <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
-      <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands. Applies from the next hand.</small></span></label>
-    </section>
+    <details id="options-section">
+      <summary><h2>Settings</h2></summary>
+      <div class="toggles">
+        <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
+        <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
+        <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands. Applies from the next hand.</small></span></label>
+      </div>
+    </details>
 
     <details id="weak-section">
       <summary><h2>Weak spots</h2><span id="weak-count"></span></summary>

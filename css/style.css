@@ -88,7 +88,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 kbd { font: 600 13px Figtree, sans-serif; opacity: .6; margin-left: 4px; }
 
 aside { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
-.toggles { display: grid; gap: 14px; border-bottom: 1px solid var(--line); padding-bottom: 20px; }
+.toggles { display: grid; gap: 14px; padding: 6px 0 12px; }
 .toggles label { display: flex; gap: 12px; cursor: pointer; font-weight: 600; }
 small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
 [role=switch] { appearance: none; flex: none; width: 46px; height: 26px; margin: 2px 0 0; border-radius: 13px; background: light-dark(#8a8d96, #5c5c62); position: relative; cursor: pointer; }
