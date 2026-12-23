@@ -55,15 +55,6 @@
   </section>
 
   <aside>
-    <details id="options-section">
-      <summary><h2>Settings</h2></summary>
-      <div class="toggles">
-        <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
-        <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
-        <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands. Applies from the next hand.</small></span></label>
-      </div>
-    </details>
-
     <details id="weak-section">
       <summary><h2>Weak spots</h2><span id="weak-count"></span></summary>
       <div id="weak"></div>
@@ -78,6 +69,37 @@
       <div id="chart-table"></div>
       <h3>Insurance</h3>
       <p id="chart-insurance"><b>Always decline.</b> That includes "even money" when you have blackjack. It pays 2 to 1, but the dealer has blackjack less than 1 time in 3, so you lose about 7% of what you put on it.</p>
+    </details>
+
+    <details id="help-section">
+      <summary><h2>How to play</h2></summary>
+      <p>Get closer to 21 than the dealer without going over. Going over is a bust, and you lose right away.</p>
+      <h3>Card values</h3>
+      <p>2 to 10 count as shown. Jacks, queens and kings are 10. An ace is 11, or 1 if 11 would take you over 21. A hand with an ace counted as 11 is <b>soft</b>; any other is <b>hard</b>.</p>
+      <h3>Your moves</h3>
+      <dl>
+        <dt>Hit</dt><dd>Take another card.</dd>
+        <dt>Stay</dt><dd>Keep what you have and end your turn.</dd>
+        <dt>Double</dt><dd>Double your bet and take exactly one more card. First two cards only, including after a split.</dd>
+        <dt>Split</dt><dd>Turn two cards of the same value into two hands, each with its own bet. You can split up to 4 hands. Split aces get one card each.</dd>
+        <dt>Surrender</dt><dd>Give up the hand and lose half your bet. Only as your first move, and not after a split.</dd>
+        <dt>Insurance</dt><dd>A side bet of half your bet, offered when the dealer shows an ace. It pays 2 to 1 if the dealer has blackjack.</dd>
+      </dl>
+      <h3>The dealer</h3>
+      <p>The dealer shows one card and checks for blackjack before you play. After your turn, they draw to 17 or more. On a soft 17 they hit or stand depending on your table, which you can change in Settings.</p>
+      <h3>Payouts</h3>
+      <p>Each hand is a 1 unit bet. A win pays 1 unit and a tie pays nothing. Blackjack, an ace and a 10-value card as your first two cards, pays 1.5. An ace and a 10 after a split is just 21.</p>
+      <h3>Modes</h3>
+      <p><b>Random</b> deals full hands from a fresh 6-deck shoe. <b>Challenge</b> deals tricky hands and ones you've missed. You make one decision, then the hand is played out for you.</p>
+    </details>
+
+    <details id="options-section">
+      <summary><h2>Settings</h2></summary>
+      <div class="toggles">
+        <label><input type="checkbox" role="switch" id="hint"><span>Show optimal strategy<small>Marks the best move first. Those hands don't count.</small></span></label>
+        <label><input type="checkbox" role="switch" id="payouts"><span>Show payouts<small>After you choose, each button shows the average units that move wins or loses per 1 unit bet.</small></span></label>
+        <label><input type="checkbox" role="switch" id="h17"><span>Dealer hits soft 17<small>Most common rule. Turn off if your table stands. Applies from the next hand.</small></span></label>
+      </div>
     </details>
   </aside>
 </main>

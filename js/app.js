@@ -5,7 +5,7 @@ import { Store, loadSettings, saveSettings, loadHand, saveHand } from './store.j
 
 const $ = (id) => document.getElementById(id);
 const settings = loadSettings({
-  mode: 'random', hint: false, options: false, chart: false, weak: true, payouts: true, h17: true, version: 1,
+  mode: 'random', hint: false, weak: true, chart: false, help: false, options: false, payouts: true, h17: true, version: 1,
   scores: { random: { bank: 0, hands: 0, right: 0 }, challenge: { bank: 0, hands: 0, right: 0 } },
 });
 if (settings.version < 2) settings.payouts = true; // used to be off unless turned on
@@ -359,7 +359,7 @@ for (const id of SWITCHES) {
     render();
   });
 }
-for (const id of ['options', 'weak', 'chart']) {
+for (const id of ['weak', 'chart', 'help', 'options']) {
   const box = $(`${id}-section`);
   box.open = settings[id];
   box.addEventListener('toggle', () => {
