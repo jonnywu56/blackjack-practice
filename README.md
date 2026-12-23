@@ -42,4 +42,4 @@ The best move comes from the calculated payouts, not a typed-in chart. The tests
 
 ## Hosting
 
-The page is published as a private Claude artifact, where stats sync between devices through its database. All of that is in `js/store.js`. On any other static host, such as GitHub Pages, the same files work unchanged and stats stay in each browser.
+GitHub Pages serves `main` at https://jonnywu56.github.io/blackjack-practice/, with stats kept in each browser. The same files also run as a Claude artifact, where stats sync between devices through its database. All of that is in `js/store.js`.
